@@ -116,21 +116,21 @@ def e2e(tmp_path_factory) -> Iterator[E2E]:
 
     root = tmp_path_factory.mktemp("e2e")
     collection = f"ragglet_e2e_{uuid.uuid4().hex[:8]}"
-    _with_collection(ROOT / "configs/scenarios/baseline_qdrant.yaml", root / "scenarios/baseline_qdrant.yaml",
+    _with_collection(ROOT / "tests/fixtures/configs/scenarios/baseline_qdrant.yaml", root / "scenarios/baseline_qdrant.yaml",
                      collection)
-    _with_collection(ROOT / "configs/indexes/demo.yaml", root / "indexes/demo.yaml", collection)
+    _with_collection(ROOT / "tests/fixtures/configs/indexes/demo.yaml", root / "indexes/demo.yaml", collection)
     settings = ServerSettings(
         _env_file=None,
         scenarios_dir=root / "scenarios",
         index_profiles_dir=root / "indexes",
         artifacts_dir=root / "runs",
         builds_dir=root / "builds",
-        dataset_roots=[ROOT / "datasets"],
+        dataset_roots=[ROOT / "tests" / "fixtures" / "datasets"],
         qdrant_endpoints=[QDRANT],
         redis_url="redis://localhost:6379/0",
     )
     with pytest.MonkeyPatch.context() as mp:
-        mp.chdir(ROOT)  # относительный datasets/demo — как у сервера, запущенного из корня
+        mp.chdir(ROOT)  # относительный tests/fixtures/datasets/demo — как у сервера, запущенного из корня
         stand = E2E(root=root, collection=collection, settings=settings)
         try:
             with TestClient(stand.app()) as client:

@@ -45,6 +45,7 @@ def test_same_setup_has_no_differences_even_with_other_name_and_location(tmp_pat
     def rename(snapshot, manifest):
         snapshot.update(name="s0-again", description="retry", tags=["x"])
         snapshot["run"]["artifacts_dir"] = "elsewhere"
+        snapshot["run"]["artifacts_group"] = "another-group"
 
     assert compare_runs(_run(tmp_path, "a"), _run(tmp_path, "b", rename)) == []
 

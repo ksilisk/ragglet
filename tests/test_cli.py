@@ -462,15 +462,15 @@ def test_start_status_stop(stub, monkeypatch, capsys):
     assert cli.main(["status", "--api", f"http://127.0.0.1:{port}"]) == 3
 
 
-@pytest.mark.parametrize("setup", ["standard", "external", "s5"])
+@pytest.mark.parametrize("setup", ["standard", "external", "custom"])
 def test_docker_lifecycle(stub, monkeypatch, capsys, setup):
     """Compose is stubbed, the launcher still owns readiness, task protection and service selection."""
     external_services = setup == "external"
-    dependencies = ["qdrant-shard-0", "qdrant-shard-1", "redis"] if setup == "s5" else ["qdrant", "redis"]
-    s5_files = cli.os.pathsep.join(["docker/docker-compose.yaml", "docker/compose.s5.yaml"])
+    dependencies = ["qdrant-shard-0", "qdrant-shard-1", "redis"] if setup == "custom" else ["qdrant", "redis"]
+    custom_files = cli.os.pathsep.join(["docker/docker-compose.yaml", "/tmp/custom-compose.yaml"])
     monkeypatch.delenv("COMPOSE_FILE", raising=False)
-    if setup == "s5":
-        monkeypatch.setenv("COMPOSE_FILE", s5_files)
+    if setup == "custom":
+        monkeypatch.setenv("COMPOSE_FILE", custom_files)
     running = False
     tasks = []
     commands = []
@@ -523,7 +523,7 @@ def test_docker_lifecycle(stub, monkeypatch, capsys, setup):
     assert f"{url}, Docker" in capsys.readouterr().out
     if setup == "standard":
         with monkeypatch.context() as different:
-            different.setenv("COMPOSE_FILE", s5_files)
+            different.setenv("COMPOSE_FILE", custom_files)
             assert cli.main(args) == 1
             assert "stop --services" in capsys.readouterr().err
         assert sum("up" in cmd for cmd in commands) == 1
@@ -540,7 +540,7 @@ def test_docker_lifecycle(stub, monkeypatch, capsys, setup):
         assert cli.main(["stop", "--services"]) == 0
         assert "saved-project" in commands[-1]
         assert commands[-1][commands[-1].index("stop") + 1:] == dependencies
-        assert ("docker/compose.s5.yaml" in commands[-1]) == (setup == "s5")
+        assert ("/tmp/custom-compose.yaml" in commands[-1]) == (setup == "custom")
     assert cli.read_state() == {}
 
 

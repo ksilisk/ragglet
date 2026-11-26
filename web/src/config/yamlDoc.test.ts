@@ -22,8 +22,8 @@ const comments = (text: string) => text.split("\n").filter((l) => l.includes("#"
 
 describe("шаблоны configs/", () => {
   it("находятся", () => {
-    expect(scenarios.length).toBeGreaterThanOrEqual(9);
-    expect(templates.length).toBeGreaterThan(scenarios.length);
+    expect(scenarios.length).toBe(4);
+    expect(templates.length).toBe(6);
   });
 
   it.each(templates)("$name разбирается", ({ text }) => {

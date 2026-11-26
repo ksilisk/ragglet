@@ -112,7 +112,7 @@ function BuildView({ build }: { build: S["BuildStatus"] }) {
         </div>
         <div className={k.actions}>
           {profileRoute && <Button onClick={() => navigate(profileRoute)}>{t("Открыть профиль")}</Button>}
-          {build.profile_id === "demo" && build.state === "completed" && <DemoScenarioLink targets={build.targets} />}
+          {build.state === "completed" && <ExampleScenarioLinks targets={build.targets} />}
           {profileRoute && !active && <Button onClick={() => navigate(`${profileRoute}?build=1`)}>{t("Пересобрать")}</Button>}
           {active && (
             <Button variant="danger" onClick={() => void onCancel()} disabled={cancel.isPending}>
@@ -194,15 +194,18 @@ function BuildView({ build }: { build: S["BuildStatus"] }) {
   );
 }
 
-function DemoScenarioLink({ targets }: { targets: S["CollectionRef"][] }) {
+function ExampleScenarioLinks({ targets }: { targets: S["CollectionRef"][] }) {
   const t = useT();
-  const baseline = useScenarios().data?.find((scenario) => scenario.id === "baseline_qdrant" && scenario.valid);
-  if (!baseline?.collections.length) return null;
-  const usesBuiltIndex = baseline.collections.every((ref) =>
-    targets.some((target) => target.endpoint === ref.endpoint && target.collection === ref.collection)
-  );
-  if (!usesBuiltIndex) return null;
-  return <LinkButton to={LIBRARY.scenario.route(baseline.id)} variant="primary">{t("Открыть baseline_qdrant")}</LinkButton>;
+  const examples = new Set(["nfcorpus_vector", "nfcorpus_hybrid", "scifact_vector", "scifact_rerank"]);
+  const matching = useScenarios().data?.filter((scenario) => examples.has(scenario.id) && scenario.valid
+    && scenario.collections.length > 0 && scenario.collections.every((ref) =>
+      targets.some((target) => target.endpoint === ref.endpoint && target.collection === ref.collection)
+    )) ?? [];
+  return <>{matching.map((scenario) => (
+    <LinkButton key={scenario.id} to={LIBRARY.scenario.route(scenario.id)} variant="primary">
+      {t("Открыть {name}", { name: scenario.id })}
+    </LinkButton>
+  ))}</>;
 }
 
 function BuildResult({ build }: { build: S["BuildStatus"] }) {

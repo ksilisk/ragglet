@@ -85,7 +85,7 @@ def _cache_summary(cfg: ScenarioConfig, df: pd.DataFrame) -> dict[str, float]:
 
 def summarize_repeat(cfg: ScenarioConfig, df: pd.DataFrame) -> dict[str, Any]:
     """
-    Итоги одного повтора, только из строк per_query. Правила (docs/metrics.md):
+    Итоги одного повтора, только из строк per_query. Правила (docs/ru/metrics.md):
     - wall_ms — от начала повтора до конца последнего запроса, t_start_ms + lat_total_ms;
     - throughput_qps — только ответы (outcome=ok) в секунду: таймаут и ошибка пользователю
       ничего не дали;

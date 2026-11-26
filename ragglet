@@ -5,11 +5,11 @@ Ragglet — клиент стенда: один файл, только стан�
 
     python3 ragglet start      # первый раз сам готовит окружение и поднимает Qdrant/Redis
     python3 ragglet start --docker --open  # готовый локальный стенд с UI
-    python3 ragglet run configs/scenarios/baseline_qdrant.yaml
+    python3 ragglet run configs/scenarios/nfcorpus_vector.yaml
     python3 ragglet stop
 
 Всё, что трогает стенд, идёт через REST API сервера (ragglet-28, рамка ragglet-38): этот файл —
-фасад, логики бенчмарка в нём нет. Дизайн — docs/designs/ragglet-37-cli-client.md.
+фасад, логики бенчмарка в нём нет. Документация — docs/ru/architecture.md.
 """
 from __future__ import annotations
 
@@ -894,6 +894,8 @@ def start_docker(args: argparse.Namespace, url: str) -> int:
         return 1
     config = json.loads(done.stdout)
     project = config["name"]
+    # The local dataset workspace is ignored by Git; create it as the host user.
+    (ROOT / "datasets").mkdir(exist_ok=True)
     command = docker_command(files, project)
     services = [] if args.no_services else list(config["services"]["ragglet"].get("depends_on", {}))
     # Record ownership before 'up': a failed build or Ctrl-C can leave running services.

@@ -15,7 +15,7 @@ def _base_config(**rerank):
     data = {
         "version": 1,
         "name": "test",
-        "dataset": {"id": "datasets/demo"},
+        "dataset": {"id": "tests/fixtures/datasets/demo"},
         "storage": {
             "mode": "single",
             "backend": {

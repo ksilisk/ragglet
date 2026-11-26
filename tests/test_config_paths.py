@@ -9,12 +9,12 @@ from ragglet.config.errors import FieldError
 
 SCENARIO = {
     "name": "s",
-    "dataset": {"id": "datasets/demo"},
+    "dataset": {"id": "tests/fixtures/datasets/demo"},
     "storage": {"backend": {"type": "qdrant", "endpoint": "http://q:6333", "collection": "c"}},
 }
 PROFILE = {
     "id": "p",
-    "dataset": {"id": "datasets/demo"},
+    "dataset": {"id": "tests/fixtures/datasets/demo"},
     "embedding": {"model": "all-MiniLM-L6-v2"},
     "storage": {"endpoint": "http://q:6333", "collection": "c"},
 }

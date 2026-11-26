@@ -19,7 +19,8 @@ SECTIONS: dict[str, Kind] = {
 }
 
 # описание и место хранения прогона, а не его настройка
-IGNORED = {"scenario.name", "scenario.description", "scenario.tags", "scenario.run.artifacts_dir"}
+IGNORED = {"scenario.name", "scenario.description", "scenario.tags", "scenario.run.artifacts_dir",
+           "scenario.run.artifacts_group"}
 
 
 @dataclass(frozen=True)
@@ -91,7 +92,7 @@ class Verdict:
 
 
 def verdict(spreads: Sequence[Spread]) -> Verdict:
-    """Правило README: разница метрик — эффект настройки RAG, если нет различий data и env."""
+    """Классы различий data/config/env для оценки сопоставимости (docs/ru/results.md)."""
     env = [s.path for s in spreads if s.kind == "env"]
     # «env» целиком (у одного прогона секции нет) тоже накрывает system / compute / services
     latency = [p for p in env if any(p == x or p.startswith(x + ".") or x.startswith(p + ".") for x in LATENCY_ENV)]

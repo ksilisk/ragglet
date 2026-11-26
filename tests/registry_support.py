@@ -17,7 +17,7 @@ from ragglet.config.scenario import ScenarioConfig
 RUN_ID = "demo_run_20261024T180917Z"
 BUILT_AT = "2026-10-20T12:00:00Z"  # как в api_support.index_meta()
 QIDS = ("q001", "q003", "q007")
-TRUTH = {  # из datasets/demo/qrels/test.tsv
+TRUTH = {  # из tests/fixtures/datasets/demo/qrels/test.tsv
     "q001": "rag_overview_definition_and_pipeline",
     "q003": "rag_retrieval_vs_generation_failure_modes",
     "q007": "retrieval_recall_at_k_mrr_ndcg_explained",

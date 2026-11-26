@@ -64,7 +64,11 @@ class RunConfig(BaseModel):
     repeats: int = Field(1, ge=1, description="How many times to repeat the whole dataset run")
     shuffle: bool = Field(True, description="Shuffle dataset items before running")
     save_per_query: bool = Field(True, description="Save per-query raw results")
-    artifacts_dir: str = Field("results/runs", description="Directory for run artifacts")
+    artifacts_dir: str = Field("results", description="Directory for run artifacts")
+    artifacts_group: str | None = Field(
+        None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$",
+        description="Optional subdirectory within the server artifacts root",
+    )
     load: LoadConfig = Field(default_factory=LoadConfig, description="When to launch each query")
 
 

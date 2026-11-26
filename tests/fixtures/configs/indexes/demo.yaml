@@ -1,0 +1,20 @@
+id: "demo"
+dataset:
+  source: "local"
+  id: "tests/fixtures/datasets/demo"
+chunking:
+  method: "recursive"
+  chunk_size: 800
+  chunk_overlap: 120
+embedding:
+  model: "all-MiniLM-L6-v2"
+  normalize: true
+storage:
+  type: "qdrant"
+  endpoint: "http://localhost:6333"
+  collection: "chunks_v1"
+index_params:
+  distance: "cosine"
+  hnsw:
+    m: 16
+    ef_construct: 128

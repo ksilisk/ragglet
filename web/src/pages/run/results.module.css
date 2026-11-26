@@ -155,14 +155,19 @@
   display: inline-flex;
   gap: 6px;
 }
+.sourceRow,
 .docRow,
 .resultRow {
   display: grid;
   align-items: center;
+  overflow-wrap: anywhere;
   gap: 8px;
   padding: 5px 0;
   border-bottom: 1px solid var(--border-soft);
   font-size: 13px;
+}
+.sourceRow {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 .docRow {
   grid-template-columns: 22px auto minmax(0, 1fr) auto;

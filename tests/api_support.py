@@ -20,7 +20,7 @@ from ragglet.registry.memory import InMemoryRegistry
 from ragglet.stores.qdrant_store_async import CollectionInfo, ServerCollections
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "datasets" / "demo"
+DEMO = ROOT / "tests" / "fixtures" / "datasets" / "demo"
 DEMO_SHA = "893aa67b4bb4c811afb0afc144ac6fc0b081ae724a39c3f6899b789225c71477"
 MODEL_SHA = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
 PARAMS = {"vector_size": 384, "distance": "Cosine", "hnsw": {"m": 16, "ef_construct": 128}}
@@ -30,7 +30,7 @@ QDRANT = "http://q:6333"
 def index_meta(**overrides) -> dict:
     profile = IndexProfileConfig.model_validate({
         "id": "demo",
-        "dataset": {"id": "datasets/demo"},
+        "dataset": {"id": "tests/fixtures/datasets/demo"},
         "embedding": {"model": "all-MiniLM-L6-v2"},
         "storage": {"endpoint": QDRANT, "collection": "chunks_v1"},
     })
@@ -136,8 +136,8 @@ def make_stand(tmp_path: Path, monkeypatch, *, file_registry: bool = False, **se
     from ragglet.registry import inspect as inspect_module
 
     scenarios, profiles = tmp_path / "scenarios", tmp_path / "indexes"
-    shutil.copytree(ROOT / "configs" / "scenarios", scenarios)
-    shutil.copytree(ROOT / "configs" / "indexes", profiles)
+    shutil.copytree(ROOT / "tests" / "fixtures" / "configs" / "scenarios", scenarios)
+    shutil.copytree(ROOT / "tests" / "fixtures" / "configs" / "indexes", profiles)
     qdrant = FakeQdrant({(QDRANT, "chunks_v1"): collection(index_meta())})
     monkeypatch.setattr(run_module, "AsyncQdrantStore", qdrant.store_class())
     monkeypatch.setattr(probes, "AsyncQdrantStore", qdrant.store_class())
@@ -155,7 +155,7 @@ def make_stand(tmp_path: Path, monkeypatch, *, file_registry: bool = False, **se
         scenarios_dir=scenarios,
         index_profiles_dir=profiles,
         artifacts_dir=tmp_path / "runs",
-        dataset_roots=[ROOT / "datasets"],
+        dataset_roots=[ROOT / "tests" / "fixtures" / "datasets"],
         qdrant_endpoints=[QDRANT],
         **{"builds_dir": tmp_path / "builds", **settings},
     )

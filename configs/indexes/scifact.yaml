@@ -1,0 +1,21 @@
+id: scifact
+dataset:
+  source: hf
+  id: BeIR/scifact
+chunking:
+  method: recursive
+  chunk_size: 800
+  chunk_overlap: 120
+embedding:
+  model: all-MiniLM-L6-v2
+  normalize: true
+  batch_size: 32
+storage:
+  type: qdrant
+  endpoint: http://localhost:6333
+  collection: scifact
+index_params:
+  distance: cosine
+  hnsw:
+    m: 16
+    ef_construct: 128

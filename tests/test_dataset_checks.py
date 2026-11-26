@@ -10,7 +10,7 @@ from ragglet.core.issues import Severity, ValidationError
 from ragglet.datasets.beir import parse_dataset, read_corpus
 from ragglet.datasets.checks import validate_dataset
 
-DEMO = Path(__file__).resolve().parents[1] / "datasets" / "demo"
+DEMO = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "datasets" / "demo"
 
 
 def _write(root: Path, corpus: str, queries: str, qrels: dict[str, str]) -> Path:
@@ -27,7 +27,7 @@ def _codes(issues):
 
 
 def test_demo_dataset_is_clean():
-    ds, warnings = validate_dataset(DEMO, None, "local:datasets/demo")
+    ds, warnings = validate_dataset(DEMO, None, "local:tests/fixtures/datasets/demo")
     assert warnings == []
     assert len(ds.corpus) == 50
 

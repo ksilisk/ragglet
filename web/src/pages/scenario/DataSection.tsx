@@ -185,7 +185,7 @@ export function DataSection() {
 
       <Grid cols={5}>
         <SelectField path="dataset.source" label="dataset.source" options={meta.dataset_sources.map((d) => d.id)} />
-        <TextField path="dataset.id" label="dataset.id" mono optional={false} span={2} list="dl-dataset-ids" placeholder={source === "hf" ? "BeIR/nfcorpus" : "datasets/demo"} />
+        <TextField path="dataset.id" label="dataset.id" mono optional={false} span={2} list="dl-dataset-ids" placeholder={source === "hf" ? "BeIR/nfcorpus" : "datasets/my-dataset"} />
         {supportsRevision ? <TextField path="dataset.revision" label="revision" mono placeholder={t("последняя")} /> : <div />}
         <TextField path="dataset.split" label="split" mono list="dl-dataset-splits" />
       </Grid>

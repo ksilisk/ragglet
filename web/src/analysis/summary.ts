@@ -11,7 +11,7 @@ export type Row = Record<string, unknown>;
 export const LEVELS = ["doc", "chunk"] as const;
 export type Level = (typeof LEVELS)[number];
 
-/** Порядок показа — как в docs/metrics.md. */
+/** Порядок метрик в UI; определения — в docs/ru/metrics.md. */
 export const METRICS = ["ndcg", "recall", "r_cap", "hit", "mrr", "precision"] as const;
 export type Metric = (typeof METRICS)[number];
 export const METRIC_LABEL: Record<Metric, string> = { ndcg: "nDCG", recall: "Recall", r_cap: "R_cap", hit: "Hit", mrr: "MRR", precision: "Precision" };
@@ -201,7 +201,7 @@ export function totalQueries(summary: Summary): number | null {
 
 /**
  * Промахи при k по повторам: n − round(n · hit@k). Точно, потому что hit у запроса — 0 или 1, а
- * запрос без ответа — промах (docs/metrics.md). Сервер фильтрует miss_at по тому же условию.
+ * запрос без ответа — промах (docs/ru/metrics.md). Сервер фильтрует miss_at по тому же условию.
  */
 export function misses(summary: Summary, k: number, level: Level = "doc"): Array<number | null> {
   return summary.repeats.map((row) => {

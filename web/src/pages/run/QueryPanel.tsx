@@ -103,7 +103,7 @@ function PanelBody({ d, k: kv, sourceNames }: { d: S["QueryDetail"]; k: number; 
         <section className={r.panelSection} aria-label={t("Состояние поиска")}>
           <div className={r.sectionHead}>{t("Состояние поиска")} · {row.retrieval_status}</div>
           {sourceStatuses.map(({ index, status }) => (
-            <div key={index} className={r.docRow}>
+            <div key={index} className={r.sourceRow}>
               <span className="mono">{sourceNames[index] ?? `source_${index}`}</span>
               <span>{status}</span>
             </div>

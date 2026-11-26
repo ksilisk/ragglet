@@ -90,7 +90,7 @@ async def test_rerank_timeout_waits_for_the_model_instead_of_abandoning_it(monke
     monkeypatch.setattr(cross_encoder, "cached_model_revision", lambda repo_id, revision: "r")
     cfg = ScenarioConfig.model_validate({
         "name": "s",
-        "dataset": {"id": "datasets/demo"},
+        "dataset": {"id": "tests/fixtures/datasets/demo"},
         "storage": {"backend": {"type": "qdrant", "endpoint": "http://q:6333", "collection": "c"}},
         "timeouts": {"rerank_ms": 50},
         "rerank": {"enabled": True, "model": "ce", "input_top_k": 30, "output_top_n": 10},

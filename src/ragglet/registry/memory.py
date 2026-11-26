@@ -8,6 +8,7 @@ from typing import Any
 
 from ragglet.jobs.protocol import JobManager, TaskKind, TaskRef, TaskState
 from ragglet.registry.listing import select_builds, select_runs
+from ragglet.registry.paths import run_root
 from ragglet.registry.protocol import (
     Artifact,
     BuildQuery,
@@ -49,13 +50,15 @@ class InMemoryRegistry:
 
     async def create_run(self, new: NewRun) -> RunRecord:
         now = self._now()
+        root = run_root(self.artifacts_dir, new.scenario)
         run_id = unique_id(
             f"{new.name}_{now:%Y%m%dT%H%M%SZ}",
             # каталог мог создать и CLI, который до ragglet-37 зовёт ядро в обход API
-            lambda candidate: candidate in self._runs or (self.artifacts_dir / candidate).exists(),
+            lambda candidate: candidate in self._runs or (root / candidate).exists()
+            or (self.artifacts_dir / candidate).exists(),
         )
         record = RunRecord(
-            id=run_id, run_dir=self.artifacts_dir / run_id, state=TaskState.QUEUED, enqueued_at=now,
+            id=run_id, run_dir=root / run_id, state=TaskState.QUEUED, enqueued_at=now,
             **{f.name: getattr(new, f.name) for f in fields(NewRun)},
         )
         self._runs[run_id] = record

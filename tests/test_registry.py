@@ -23,7 +23,7 @@ AT = datetime(2026, 11, 25, 10, 15, 40, tzinfo=UTC)
 def new_run(name: str = "demo_run") -> NewRun:
     return NewRun(
         name=name, scenario_id=name, scenario={"name": name, "tags": ["demo"], "run": {"repeats": 1}},
-        etag="0123456789abcdef", tags=["night"], dataset="local:datasets/demo", collection="chunks_v1",
+        etag="0123456789abcdef", tags=["night"], dataset="local:tests/fixtures/datasets/demo", collection="chunks_v1",
         plan=RunPlan(repeats=1, queries_per_repeat=3, total=3, load={"type": "closed", "concurrency": 1}),
         warnings=[warning("index.not_green", "target default (chunks_v1)", "collection status is yellow")],
     )
@@ -31,7 +31,7 @@ def new_run(name: str = "demo_run") -> NewRun:
 
 def new_build() -> NewBuild:
     return NewBuild(name="demo", profile_id="demo", profile={"id": "demo"}, etag="fedcba9876543210",
-                    dataset="local:datasets/demo",
+                    dataset="local:tests/fixtures/datasets/demo",
                     targets=[StorageTarget("default", "qdrant", "http://q:6333", "chunks_v1", "storage")],
                     warnings=[])
 
@@ -105,7 +105,7 @@ async def test_complete_dir_without_record_is_imported(registry):
 
     assert (record.origin, record.state, record.failure) == ("import", TaskState.COMPLETED, None)
     assert (record.name, record.scenario_id, record.etag, record.plan) == ("demo_run", None, None, None)
-    assert record.dataset.startswith("local:") and record.dataset.endswith("datasets/demo")
+    assert record.dataset.startswith("local:") and record.dataset.endswith("tests/fixtures/datasets/demo")
     assert record.collection == "chunks_v1"
     assert record.enqueued_at == datetime(2026, 10, 24, 18, 9, 17, tzinfo=UTC)
     assert (record.started_at, record.finished_at) == (None, None)  # mtime не используем
@@ -230,3 +230,52 @@ async def test_summary_and_manifest(registry):
     failed = make_run_dir(registry.artifacts_dir, "demo_run_20261024T180918Z", complete=False, manifest=False)
     assert await registry.summary(failed.name) is None
     assert await registry.manifest(failed.name) is None
+
+
+async def test_groups_survive_restart_alongside_flat_runs(registry):
+    from dataclasses import replace
+
+    flat = make_run_dir(registry.artifacts_dir)
+    records = []
+    for group in ("nfcorpus_vector", "nfcorpus_hybrid"):
+        new = new_run(group)
+        new = replace(new, scenario={**new.scenario, "run": {"artifacts_group": group}})
+        record = await registry.create_run(new)
+        assert record.run_dir == registry.artifacts_dir / group / record.id
+        (record.run_dir / "task.log").write_text(group)
+        records.append(record)
+    again = reopen(registry)
+    assert (await again.list_runs(RunQuery())).total == 3
+    assert (await again.get_run(RUN_ID)).run_dir == flat
+    for record in records:
+        assert (await again.get_run(record.id)).run_dir == record.run_dir
+        assert "task.log" in [a.name for a in await again.artifacts(record.id)]
+    # A new run in the same group cannot overwrite an existing run in that second.
+    repeated = await registry.create_run(new)
+    assert repeated.id == records[-1].id + "-2"
+
+
+@pytest.mark.parametrize("group", ["../escape", "/tmp", "a/b", "a\\b", "", ".", ".."])
+def test_artifact_group_cannot_escape_root(group):
+    from pydantic import ValidationError
+
+    from ragglet.config.scenario import RunConfig
+
+    with pytest.raises(ValidationError):
+        RunConfig(artifacts_group=group)
+
+
+async def test_previous_runs_subdirectory_is_read_under_new_default(tmp_path):
+    # Old default: results/runs/<id>; new default: results/<group>/<id>.
+    root = tmp_path / "results"
+    old = make_run_dir(root / "runs")
+    registry = FileRegistry(root, root / "builds")
+    assert (await registry.get_run(RUN_ID)).run_dir == old
+
+
+async def test_group_scan_ignores_other_result_directories(registry, caplog):
+    for parent in ['experiment-a', 'experiment-b']:
+        (registry.artifacts_dir / parent / 'raw').mkdir(parents=True)
+        (registry.artifacts_dir / parent / 'builds').mkdir()
+    assert (await registry.list_runs(RunQuery())).total == 0
+    assert 'duplicate run id' not in caplog.text

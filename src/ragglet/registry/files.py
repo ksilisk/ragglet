@@ -36,6 +36,7 @@ from ragglet.jobs.protocol import (
 )
 from ragglet.registry import per_query
 from ragglet.registry.listing import run_metrics, select_builds, select_runs
+from ragglet.registry.paths import run_root
 from ragglet.registry.protocol import (
     Artifact,
     BuildQuery,
@@ -282,15 +283,36 @@ class FileRegistry:
 
     def _scan_runs(self, known: dict[str, RunRecord]) -> tuple[dict[str, RunRecord | None], set[str]]:
         """Новые каталоги, перепроверенные неполные импорты и исчезнувшие каталоги."""
-        names = subdirs(self.artifacts_dir)
+        # Keep flat legacy runs and scan one additional level for named groups.
+        paths: dict[str, Path] = {}
+        for name in sorted(subdirs(self.artifacts_dir)):
+            path = self.artifacts_dir / name
+            if path.is_symlink():
+                continue
+            if (path / RUN_FILE).is_file() or (path / SNAPSHOT_FILE).is_file():
+                paths[name] = path
+        for group in sorted(subdirs(self.artifacts_dir)):
+            parent = self.artifacts_dir / group
+            if parent.is_symlink() or group in paths:
+                continue
+            for name in sorted(subdirs(parent)):
+                path = parent / name
+                if path.is_symlink():
+                    continue
+                if not ((path / RUN_FILE).is_file() or (path / SNAPSHOT_FILE).is_file()):
+                    continue
+                if name in paths:
+                    log.warning("skipping duplicate run id %s at %s", name, path)
+                    continue
+                paths[name] = path
         changed: dict[str, RunRecord | None] = {}
-        for name in names:
+        for name, path in paths.items():
             record = known.get(name)
             stale = (record is not None and record.origin == "import" and record.state is TaskState.FAILED
                      and (record.run_dir / DONE_MARKER).is_file())  # CLI-прогон с тех пор закончился
-            if record is None or stale:
-                changed[name] = load_run_dir(self.artifacts_dir / name)
-        return changed, set(known) - names
+            if record is None or stale or record.run_dir != path:
+                changed[name] = load_run_dir(path)
+        return changed, set(known) - paths.keys()
 
     def _scan_builds(self) -> dict[str, BuildRecord]:
         builds = {}
@@ -336,7 +358,9 @@ class FileRegistry:
         async with self._lock:
             now = self._now()
             # каталог резервирует реестр: в нём живёт запись queued, ядро потом кладёт рядом артефакты
-            run_dir = reserve_dir(self.artifacts_dir, f"{new.name}_{now:%Y%m%dT%H%M%SZ}", self._runs.__contains__)
+            root = run_root(self.artifacts_dir, new.scenario)
+            run_dir = reserve_dir(root, f"{new.name}_{now:%Y%m%dT%H%M%SZ}",
+                                  lambda name: name in self._runs or (self.artifacts_dir / name).exists())
             record = RunRecord(
                 id=run_dir.name, run_dir=run_dir, state=TaskState.QUEUED, enqueued_at=now,
                 **{f.name: getattr(new, f.name) for f in fields(NewRun)},

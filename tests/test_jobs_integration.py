@@ -61,11 +61,11 @@ async def _finish(jobs: ProcessJobManager, ref: TaskRef, timeout: float = 600):
 
 
 async def test_build_then_run_on_the_real_core(tmp_path, collection, monkeypatch):
-    monkeypatch.chdir(ROOT)  # относительный datasets/demo — как у сервера, запущенного из корня
+    monkeypatch.chdir(ROOT)  # относительный tests/fixtures/datasets/demo — как у сервера, запущенного из корня
     registry = InMemoryRegistry(tmp_path / "runs")
-    profile = _config("configs/indexes/demo.yaml", storage={"endpoint": QDRANT, "collection": collection})
+    profile = _config("tests/fixtures/configs/indexes/demo.yaml", storage={"endpoint": QDRANT, "collection": collection})
     scenario = _config(
-        "configs/scenarios/baseline_qdrant.yaml",
+        "tests/fixtures/configs/scenarios/baseline_qdrant.yaml",
         run={"repeats": 1, "artifacts_dir": str(tmp_path / "runs")},
         storage={"backend": {"type": "qdrant", "endpoint": QDRANT, "collection": collection}},
     )

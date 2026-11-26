@@ -36,7 +36,7 @@ TIMING = [
 def _scenario(load: dict | None = None, tmp_path: Path | None = None, **overrides) -> ScenarioConfig:
     data = {
         "name": "load",
-        "dataset": {"id": "datasets/demo"},
+        "dataset": {"id": "tests/fixtures/datasets/demo"},
         "storage": {"backend": {"type": "qdrant", "endpoint": "http://q:6333", "collection": "c"}},
         "run": {"load": load or {}, "shuffle": False, "artifacts_dir": str(tmp_path or "results/runs")},
         "metrics": {"quality": {"k": [1]}},
@@ -306,7 +306,7 @@ async def test_cancelled_run_closes_stores_and_writes_no_summary(tmp_path, runti
 
 
 def _example_rows(cfg: ScenarioConfig) -> pd.DataFrame:
-    """Пример из docs/metrics.md: c=2, бюджет 300 мс, D завис на поиске."""
+    """Правила docs/ru/metrics.md: c=2, бюджет 300 мс, D завис на поиске."""
     rows = [  # запрос, старт, эмбеддинг, поиск, реранк
         ("A", 0, 10, 20, 70),
         ("B", 0, 20, 30, 70),

@@ -5,6 +5,9 @@ __pycache__/
 *.pyc
 *.egg-info/
 results/
+/datasets/
+/scripts/
+/tests/test_article_analyzer.py
 
 .DS_Store
 # настройки ragglet serve (RAGGLET_*)
@@ -12,3 +15,5 @@ results/
 
 # веб-интерфейс (web/): зависимости; dist/ покрыт правилом выше
 node_modules/
+pr4/
+local/

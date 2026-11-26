@@ -5,6 +5,7 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
 from api_support import make_stand, profile_yaml, scenario_yaml
 from fastapi.testclient import TestClient
 
@@ -25,14 +26,15 @@ def poll(client: TestClient, url: str, timeout: float = 10.0) -> dict:
         time.sleep(0.05)
 
 
-def test_run_and_build_complete_through_the_api(tmp_path, monkeypatch):
+@pytest.mark.parametrize("group", [None, "nfcorpus_vector"])
+def test_run_and_build_complete_through_the_api(tmp_path, monkeypatch, group):
     stand = make_stand(tmp_path, monkeypatch, builds_dir=tmp_path / "builds")
     jobs = ProcessJobManager(stand.registry, cancel_grace_s=0.5, command=[sys.executable, str(FAKE)],
                              builds_dir=stand.settings.builds_dir)  # как в `ragglet serve`
     app = create_app(stand.settings, jobs=jobs, registry=stand.registry)
 
     with TestClient(app) as client:  # lifespan входит в менеджер
-        run = client.post("/v1/runs", json={"scenario": scenario_yaml("demo_run")})
+        run = client.post("/v1/runs", json={"scenario": scenario_yaml("demo_run", run={"repeats": 2, "artifacts_group": group})})
         build = client.post("/v1/builds", json={"profile": profile_yaml("demo_build")})
         assert (run.status_code, build.status_code) == (202, 202)
         assert run.json()["state"] == "running"  # стенд был свободен
@@ -50,7 +52,7 @@ def test_run_and_build_complete_through_the_api(tmp_path, monkeypatch):
     assert build_status["result"] == {"documents": 3}
     assert log["complete"] and log["text"].startswith(f"== run {run.json()['id']} (demo_run) started")
     assert tasks == []
-    run_dir = stand.settings.artifacts_dir / run.json()["id"]
+    run_dir = stand.settings.artifacts_dir / group / run.json()["id"] if group else stand.settings.artifacts_dir / run.json()["id"]
     assert files.read_outcome(run_dir).state.value == "completed"
     build_dir = stand.settings.builds_dir / build.json()["id"]  # заглушка реестра каталога сборке не даёт
     assert files.read_outcome(build_dir).result == {"documents": 3}

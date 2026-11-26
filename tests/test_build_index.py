@@ -9,7 +9,7 @@ from ragglet.core.issues import ValidationError
 from ragglet.indexing import build_index as build_module
 from ragglet.indexing.metadata import extract_index_metadata
 
-DEMO = Path(__file__).resolve().parents[1] / "datasets" / "demo"
+DEMO = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "datasets" / "demo"
 
 
 class _Indexer:

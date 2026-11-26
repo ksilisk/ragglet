@@ -207,7 +207,7 @@ class IndexList(BaseModel):
 
 
 class LocalDataset(BaseModel):
-    id: str  # как писать в dataset.id: "datasets/demo"
+    id: str  # как писать в dataset.id: "datasets/my-dataset"
     splits: list[str]
 
 
@@ -379,7 +379,7 @@ class RunStatus(_Live):
     scenario_id: str | None  # ссылка на сценарий библиотеки, если её передали
     etag: str | None  # None — прогон импортирован из каталога: текста сценария не было
     origin: Origin  # import — каталог без записи реестра: CLI до ragglet-37 и старые прогоны
-    run_dir: str  # каталог прогона, как его видит сервер: results/runs/<id> от его рабочего каталога
+    run_dir: str  # каталог прогона, как его видит сервер: results/[<group>/]<id> от его рабочего каталога
     scenario_file: ScenarioFile | None = None  # файл сценария библиотеки против etag; None — ссылки нет
     plan: RunPlanOut | None  # None — импортирован: плана preflight не было
     dataset: str

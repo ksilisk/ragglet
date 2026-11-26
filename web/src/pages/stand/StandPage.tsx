@@ -69,17 +69,30 @@ function IdleCard({ loading, empty }: { loading: boolean; empty: boolean }) {
 
 function FirstIndex() {
   const t = useT();
-  const demo = useProfiles().data?.find((profile) => profile.id === "demo" && profile.valid);
-  const baseline = useScenarios().data?.find((scenario) => scenario.id === "baseline_qdrant" && scenario.valid);
-  if (!demo || !baseline) {
+  const profiles = useProfiles().data;
+  const scenarios = useScenarios().data;
+  const examples = [
+    { id: "nfcorpus", label: "NFCorpus", variants: ["vector", "hybrid"] },
+    { id: "scifact", label: "SciFact", variants: ["vector", "rerank"] },
+  ].filter(({ id }) => profiles?.some((p) => p.id === id && p.valid)
+    && scenarios?.some((s) => s.id === `${id}_vector` && s.valid));
+  if (!examples.length) {
     return <LinkButton to="/indexes?tab=profiles">{t("Собрать индекс")}</LinkButton>;
   }
   return (
     <>
-      <span>{t("Для первого прогона соберите индекс demo, затем откройте сценарий baseline_qdrant.")}</span>
-      <Actions>
-        <LinkButton to="/indexes/profiles/demo?build=1" variant="primary">{t("Собрать demo")}</LinkButton>
-      </Actions>
+      <span>{t("Соберите индекс, затем запустите его два сценария и сравните результаты. Начните с NFCorpus.")}</span>
+      <span className="muted small">{t("Первый запуск скачает датасет и модели с Hugging Face. SciFact rerank требует дополнительную модель.")}</span>
+      {examples.map(({ id, label, variants }) => (
+        <Actions key={id}>
+          <LinkButton to={`/indexes/profiles/${id}?build=1`} variant={id === "nfcorpus" ? "primary" : "default"}>
+            {t("Собрать {name}", { name: label })}
+          </LinkButton>
+          {variants.filter((variant) => scenarios?.some((s) => s.id === `${id}_${variant}` && s.valid)).map((variant) => (
+            <LinkButton key={variant} to={`/scenarios/${id}_${variant}`}>{id}_{variant}</LinkButton>
+          ))}
+        </Actions>
+      ))}
     </>
   );
 }

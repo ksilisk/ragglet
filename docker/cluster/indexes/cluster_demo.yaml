@@ -1,0 +1,11 @@
+id: cluster_demo
+dataset:
+  id: datasets/demo
+chunking:
+  method: none
+embedding:
+  model: all-MiniLM-L6-v2
+storage:
+  type: qdrant
+  endpoint: http://peer-a:6333
+  collection: cluster_demo

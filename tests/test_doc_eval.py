@@ -33,7 +33,7 @@ def _items(*chunk_ids: str) -> list[RetrievedItem]:
 def _scenario(metrics: dict | None = None, **overrides) -> ScenarioConfig:
     data = {
         "name": "test",
-        "dataset": {"id": "datasets/demo"},
+        "dataset": {"id": "tests/fixtures/datasets/demo"},
         "storage": {
             "backend": {"type": "qdrant", "endpoint": "http://localhost:6333", "collection": "c"},
         },
@@ -118,7 +118,7 @@ def test_graded_qrels_count_as_relevant_for_binary_metrics():
     assert precision_at_k(Ranking(grades=[1], ideal=[1]), 3) == pytest.approx(1 / 3)
 
 
-# пример из docs/metrics.md: нужны A, D (оценка 2) и B, C (оценка 1)
+# пример из docs/ru/metrics.md: нужны A, D (оценка 2) и B, C (оценка 1)
 GRADED = {"A": 2, "D": 2, "B": 1, "C": 1}
 ALL_DOC_METRICS = ["ndcg", "recall", "hit", "mrr", "precision", "r_cap"]
 

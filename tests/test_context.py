@@ -15,7 +15,7 @@ def _config(policy: str = "top_n", max_tokens: int = 10, threshold: float = 0.0)
         {
             "version": 1,
             "name": "context-test",
-            "dataset": {"id": "datasets/demo"},
+            "dataset": {"id": "tests/fixtures/datasets/demo"},
             "storage": {
                 "mode": "single",
                 "backend": {

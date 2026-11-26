@@ -1,0 +1,61 @@
+name: ragglet-cluster-smoke
+
+x-peer: &peer
+  image: qdrant/qdrant:v1.17.0
+  environment:
+    QDRANT__CLUSTER__ENABLED: "true"
+  healthcheck:
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200 ' <&3"]
+    interval: 10s
+    start_period: 1m
+    start_interval: 1s
+    timeout: 5s
+
+services:
+  peer-a:
+    <<: *peer
+    command: ["./qdrant", "--uri", "http://peer-a:6335"]
+    volumes: [peer-a:/qdrant/storage]
+  peer-b:
+    <<: *peer
+    command: ["./qdrant", "--bootstrap", "http://peer-a:6335", "--uri", "http://peer-b:6335"]
+    depends_on:
+      peer-a: {condition: service_healthy}
+    volumes: [peer-b:/qdrant/storage]
+  ragglet:
+    image: ragglet:cluster-smoke
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile
+      args:
+        RAGGLET_COMMIT: ${RAGGLET_COMMIT:-}
+    init: true
+    user: "${RAGGLET_UID:-1000}:${RAGGLET_GID:-1000}"
+    ports: ["127.0.0.1:${RAGGLET_CLUSTER_PORT:-18727}:8000"]
+    environment:
+      RAGGLET_HOST: 0.0.0.0
+      RAGGLET_QDRANT_ENDPOINTS: http://peer-a:6333
+      RAGGLET_REDIS_URL: ""
+      OMP_NUM_THREADS: 1
+    volumes:
+      - ./indexes:/app/configs/indexes:ro
+      - ./scenarios:/app/configs/scenarios:ro
+      - ./verify.py:/app/verify.py:ro
+      # Keep the container path stable for existing example configurations.
+      - ../../tests/fixtures/datasets/demo:/app/datasets/demo:ro
+      - ../../results/cluster-smoke:/app/results
+      - model-cache:/home/ragglet/.cache
+    depends_on:
+      peer-a: {condition: service_healthy}
+      peer-b: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/openapi.json', timeout=5)"]
+      interval: 10s
+      start_period: 1m
+      start_interval: 1s
+      timeout: 6s
+
+volumes:
+  peer-a: {}
+  peer-b: {}
+  model-cache: {}

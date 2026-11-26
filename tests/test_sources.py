@@ -58,7 +58,7 @@ def test_config_rejects_revision_for_local():
 
     assert DatasetConfig(source="hf", id="BeIR/x", revision=f"{DATA_SHA}+{QRELS_SHA}").revision
     with pytest.raises(ValueError, match="content hash"):
-        DatasetConfig(source="local", id="datasets/demo", revision="v2")
+        DatasetConfig(source="local", id="tests/fixtures/datasets/demo", revision="v2")
 
 
 def test_hf_beir_resolves_composite_revision_and_materializes(hub, tmp_path):

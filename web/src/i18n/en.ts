@@ -9,6 +9,10 @@ export const en: Record<string, string> = {
   "входят в ok": "included in ok",
   "входит в retrieve": "included in retrieve",
   // шапка и настройки
+  "Соберите индекс, затем запустите его два сценария и сравните результаты. Начните с NFCorpus.": "Build an index, then run its two scenarios and compare the results. Start with NFCorpus.",
+  "Первый запуск скачает датасет и модели с Hugging Face. SciFact rerank требует дополнительную модель.": "The first run downloads the dataset and models from Hugging Face. SciFact rerank needs an additional model.",
+  "Открыть {name}": "Open {name}",
+  "Собрать {name}": "Build {name}",
   "Стенд": "Stand",
   "Сценарии": "Scenarios",
   "Индексы": "Indexes",
@@ -99,9 +103,6 @@ export const en: Record<string, string> = {
 
   // стенд, сценарии
   "Собрать индекс": "Build index",
-  "Для первого прогона соберите индекс demo, затем откройте сценарий baseline_qdrant.": "For your first run, build the demo index, then open the baseline_qdrant scenario.",
-  "Собрать demo": "Build demo",
-  "Открыть baseline_qdrant": "Open baseline_qdrant",
   "Запустить сценарий": "Run scenario",
   "Сейчас": "Now",
   "Отменить прогон {name}?": "Cancel run {name}?",

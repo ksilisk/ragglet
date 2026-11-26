@@ -268,7 +268,7 @@ def test_read_log_replaces_broken_bytes_at_the_end(tmp_path):
 async def test_build_result_reaches_the_registry(tmp_path):
     registry = InMemoryRegistry(tmp_path / "runs")
     record = await registry.create_build(NewBuild(name="demo", profile_id="demo", profile={}, etag="e",
-                                                  dataset="local:datasets/demo", targets=[], warnings=[]))
+                                                  dataset="local:tests/fixtures/datasets/demo", targets=[], warnings=[]))
     ref = TaskRef(TaskKind.BUILD, record.id)
     async with manager(registry, tmp_path) as jobs:
         await jobs.submit(TaskSpec(ref, "demo", {"script": None}))  # без run_dir: до ragglet-30

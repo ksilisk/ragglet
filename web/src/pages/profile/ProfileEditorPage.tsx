@@ -213,7 +213,7 @@ function DatasetSection({ meta }: { meta: S["IndexProfileMeta"] }) {
     <Section id="dataset" title={t("Датасет")} summary={`${source}:${id ?? "—"}`}>
       <Grid cols={4}>
         <SelectField path="dataset.source" label="dataset.source" options={meta.dataset_sources.map((d) => d.id)} />
-        <TextField path="dataset.id" label="dataset.id" mono optional={false} span={2} list="dl-profile-datasets" placeholder={source === "hf" ? "BeIR/nfcorpus" : "datasets/demo"} />
+        <TextField path="dataset.id" label="dataset.id" mono optional={false} span={2} list="dl-profile-datasets" placeholder={source === "hf" ? "BeIR/nfcorpus" : "datasets/my-dataset"} />
         {supportsRevision && <TextField path="dataset.revision" label="revision" mono placeholder={t("последняя")} />}
       </Grid>
       <datalist id="dl-profile-datasets">

@@ -36,7 +36,7 @@ def test_scenario_meta_adds_what_the_schema_lacks(stand):
 
     filled = _merge(defaults, {
         "name": "x",
-        "dataset": {"id": "datasets/demo"},
+        "dataset": {"id": "tests/fixtures/datasets/demo"},
         "storage": {"backend": {"type": "qdrant", "endpoint": QDRANT, "collection": "c"}},
     })
     ScenarioConfig.model_validate(filled)  # умолчания — валидная основа пустого сценария

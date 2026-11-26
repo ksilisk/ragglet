@@ -2,7 +2,7 @@ import { msg } from "../i18n/i18n";
 import type { Level, Metric } from "./summary";
 
 /**
- * Определения метрик для подсказок — сокращённо по docs/metrics.md. Строки — msg(), перевод при
+ * Определения метрик для подсказок — сокращённо по docs/ru/metrics.md. Строки — msg(), перевод при
  * выводе через t().
  */
 export const METRIC_INFO: Record<Metric, { question: string; formula: string }> = {

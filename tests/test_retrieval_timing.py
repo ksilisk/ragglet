@@ -22,7 +22,7 @@ from ragglet.stores.qdrant_store_async import AsyncQdrantStore, Candidate
 
 def scenario(**retrieval):
     return ScenarioConfig.model_validate({
-        "name": "timing", "dataset": {"id": "datasets/demo"},
+        "name": "timing", "dataset": {"id": "tests/fixtures/datasets/demo"},
         "storage": {"backend": {"type": "qdrant", "endpoint": "http://q:6333", "collection": "c"}},
         "retrieval": {"strategy": "fanout_merge", "top_k": 2, "sources": [
             {"name": "a", "params": {"backend_ref": "a"}},

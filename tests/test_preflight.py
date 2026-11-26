@@ -14,7 +14,7 @@ from ragglet.core.issues import ValidationError
 from ragglet.indexing.metadata import build_index_metadata
 from ragglet.stores.qdrant_store_async import CollectionInfo
 
-DEMO = Path(__file__).resolve().parents[1] / "datasets" / "demo"
+DEMO = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "datasets" / "demo"
 DEMO_SHA = "893aa67b4bb4c811afb0afc144ac6fc0b081ae724a39c3f6899b789225c71477"
 MODEL_SHA = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
 BUILD_ENV = {"commit": "c" * 40, "python": "3.12.7", "system": {}, "compute": {"device": "cpu"}}
@@ -43,7 +43,7 @@ def _meta(**overrides) -> dict:
     profile = IndexProfileConfig.model_validate(
         {
             "id": "demo",
-            "dataset": {"id": "datasets/demo"},
+            "dataset": {"id": "tests/fixtures/datasets/demo"},
             "embedding": {"model": "all-MiniLM-L6-v2"},
             "storage": {"endpoint": "http://q:6333", "collection": "chunks_v1"},
         }

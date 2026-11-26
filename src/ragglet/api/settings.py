@@ -21,7 +21,7 @@ class ServerSettings(BaseSettings):
     redis_url: str | None = "redis://localhost:6379/0"
     scenarios_dir: Path = Path("configs/scenarios")
     index_profiles_dir: Path = Path("configs/indexes")
-    artifacts_dir: Path = Path("results/runs")
+    artifacts_dir: Path = Path("results")
     builds_dir: Path = Path("results/builds")  # каталоги сборок: <builds_dir>/<id>/
     dataset_roots: Annotated[list[Path], NoDecode] = [Path("datasets")]
     ui_dir: Path | None = None  # собранный UI (ragglet-31); None — UI не раздаётся

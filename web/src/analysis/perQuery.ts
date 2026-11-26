@@ -50,7 +50,7 @@ export function column(rows: QueryRow[], name: string): Array<number | null> {
   return rows.map((row) => numeric(row[name]));
 }
 
-/** Сколько запросов завершили стадию: непустые lat_<стадия>_ms (docs/metrics.md). */
+/** Сколько запросов завершили стадию: непустые lat_<стадия>_ms (docs/ru/metrics.md). */
 export function stageCount(rows: QueryRow[], stage: Stage | "total"): number {
   return column(rows, latencyColumn(stage)).filter((v) => v !== null).length;
 }
