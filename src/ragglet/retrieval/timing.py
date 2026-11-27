@@ -11,7 +11,7 @@ from ragglet.core.errors import SourceNetworkTimeout
 
 @dataclass
 class RetrievalTimings:
-    """Замеры одного запроса. Завершённые ветки остаются доступными после отмены fanout."""
+    """Per-query timings; completed branches remain available after fanout cancellation."""
 
     completed: dict[str, float] = field(default_factory=dict)
     network_timeouts: dict[int, float] = field(default_factory=dict)

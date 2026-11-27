@@ -1,4 +1,4 @@
-"""Общее для API-тестов: стенд без Qdrant, Redis и torch."""
+"""API test helpers without Qdrant, Redis, or torch."""
 from __future__ import annotations
 
 import shutil
@@ -49,11 +49,11 @@ def collection(metadata=None, status="green", params=PARAMS, points=53) -> Colle
 
 @dataclass
 class FakeQdrant:
-    """Qdrant в памяти: (endpoint, коллекция) -> состояние; down — endpoint-ы, которые не отвечают."""
+    """In-memory Qdrant: (endpoint, collection) maps to state; down lists unreachable endpoints."""
 
     collections: dict[tuple[str, str], CollectionInfo] = field(default_factory=dict)
     down: set[str] = field(default_factory=set)
-    points: dict[tuple[str, str], dict[str, dict]] = field(default_factory=dict)  # коллекция -> chunk_id -> payload
+    points: dict[tuple[str, str], dict[str, dict]] = field(default_factory=dict)  # collection -> chunk_id -> payload
 
     def store_class(self):
         fake = self

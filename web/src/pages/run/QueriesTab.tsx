@@ -24,13 +24,10 @@ type Row = Record<string, unknown>;
 const features = tableFeatures({ columnVisibilityFeature, rowSortingFeature });
 const helper = createColumnHelper<typeof features, Row>();
 
-/** Колонки задержек стадий в порядке конвейера: id колонки — имя в per-query. */
+/** Stage latency columns in pipeline order, using per-query field names as IDs. */
 const STAGE_COLUMNS = STAGES.map((stage) => ({ stage, id: `lat_${stage}_ms` }));
 
-/**
- * «Запросы» по артборду RunQueries (ragglet-32 §7): таблица на тысячи строк — фильтры, сортировка и
- * страницы делает сервер, всё состояние в URL; клик по строке открывает панель запроса.
- */
+/** Server-side query filtering, sorting and pagination, with state in the URL. Clicking a row opens query details. */
 export function QueriesTab({ run }: { run: S["RunStatus"] }) {
   const t = useT();
   const [params, setParams] = useSearchParams();
@@ -56,7 +53,7 @@ export function QueriesTab({ run }: { run: S["RunStatus"] }) {
   const counts = useMemo(() => repeatCounts(summary, f.repeat, kv), [summary, f.repeat, kv]);
   const [minMs, setMinMs] = useState(f.min_total_ms === null ? "" : String(f.min_total_ms));
   const [text, setText] = useState(f.q);
-  // поиск — с задержкой: запрос к серверу не на каждую букву
+  // Debounce search instead of requesting on every keystroke.
   useEffect(() => {
     if (text === f.q) return;
     const timer = setTimeout(() => set({ q: text }), 300);
@@ -72,7 +69,7 @@ export function QueriesTab({ run }: { run: S["RunStatus"] }) {
   const items = data?.items ?? [];
   const index = items.findIndex((row) => String(row.qid) === f.qid);
   const partial = run.state !== "completed" && data ? data.repeats : null;
-  // CSV — весь отфильтрованный набор, а не страница: страницы по 5000 с теми же фильтрами
+  // Export all filtered rows, fetching pages of 5000 with the same filters.
   const saveCsv = async () => {
     const get = (offset: number) => unwrap(api.GET("/v1/runs/{run_id}/queries", { params: { path: { run_id: run.id }, query: { ...query, offset, limit: 5000 } } }));
     const first = await get(0);
@@ -185,7 +182,7 @@ export function QueriesTab({ run }: { run: S["RunStatus"] }) {
   );
 }
 
-/** Счётчики чипов по summary повтора: исходы и промахи при k. */
+/** Outcome and miss counts from the repeat summary. */
 function repeatCounts(summary: Summary | null, repeat: number, kv: number) {
   const row = summary?.repeats[repeat];
   if (!summary || !row || num(row, "ok_count") === null) return null;
@@ -215,7 +212,7 @@ function QueriesTable({ items, columns, k: kv, ks, sort, selected, stagesOn, onS
   const has = (c: string) => columns.includes(c);
   const stageColumns = STAGE_COLUMNS.filter((s) => has(s.id));
   const [visibility, setVisibility] = useState<ColumnVisibilityState>({});
-  // по умолчанию видны стадии, у которых в summary есть задержки
+  // Show stages with summary latency values by default.
   const visible = (id: string, stage: string) => visibility[id] ?? (stagesOn ? stagesOn.includes(stage) : true);
   const columnVisibility = Object.fromEntries(stageColumns.map((s) => [s.id, visible(s.id, s.stage)]));
 

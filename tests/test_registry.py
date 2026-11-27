@@ -1,4 +1,4 @@
-"""FileRegistry: run.json и build.json, скан, импорт каталогов без записи, восстановление."""
+"""FileRegistry: run/build records, scanning, importing unregistered directories, and recovery."""
 from __future__ import annotations
 
 import json
@@ -59,7 +59,7 @@ async def test_run_record_lives_in_run_dir_and_survives_reopen(registry):
     await registry.update(ref, TaskChange(state=TaskState.FAILED, finished_at=AT, failure=failure,
                                           final_progress=progress, result={"ignored": True}))
 
-    assert sorted(p.name for p in record.run_dir.iterdir()) == ["run.json"]  # временных файлов нет
+    assert sorted(p.name for p in record.run_dir.iterdir()) == ["run.json"]  # No temporary files remain.
     again = await reopen(registry).get_run(record.id)
     assert again == await registry.get_run(record.id)
     assert (again.state, again.failure, again.final_progress, again.origin) == (
@@ -68,7 +68,7 @@ async def test_run_record_lives_in_run_dir_and_survives_reopen(registry):
 
 
 async def test_same_second_ids_skip_taken_dirs(registry):
-    (registry.artifacts_dir / "demo_run_20261125T101540Z-2").mkdir(parents=True)  # каталог от CLI
+    (registry.artifacts_dir / "demo_run_20261125T101540Z-2").mkdir(parents=True)  # Directory created by the CLI.
 
     ids = [(await registry.create_run(new_run())).id for _ in range(3)]
 
@@ -108,10 +108,10 @@ async def test_complete_dir_without_record_is_imported(registry):
     assert record.dataset.startswith("local:") and record.dataset.endswith("tests/fixtures/datasets/demo")
     assert record.collection == "chunks_v1"
     assert record.enqueued_at == datetime(2026, 10, 24, 18, 9, 17, tzinfo=UTC)
-    assert (record.started_at, record.finished_at) == (None, None)  # mtime не используем
+    assert (record.started_at, record.finished_at) == (None, None)  # Do not use mtime.
     assert record.metrics.repeats == 2
     assert record.metrics.means["doc_ndcg@3_mean"] == pytest.approx((1 + 1 / 1.5849625007211562) / 3)
-    assert sorted(p.name for p in run_dir.iterdir()) == before  # в импортированный каталог не пишем
+    assert sorted(p.name for p in run_dir.iterdir()) == before  # Do not write into imported directories.
 
 
 async def test_incomplete_dir_becomes_completed_when_cli_finishes(registry):
@@ -121,7 +121,7 @@ async def test_incomplete_dir_becomes_completed_when_cli_finishes(registry):
     assert (record.state, record.failure.type) == (TaskState.FAILED, "RunIncomplete")
     assert record.metrics is None
 
-    make_run_dir(registry.artifacts_dir, "other_20261024T180918Z")  # чтобы взять summary готового прогона
+    make_run_dir(registry.artifacts_dir, "other_20261024T180918Z")  # Reuse a completed run summary.
     for name in ("summary.json", "summary.aggregate.json", "summary.aggregate.csv"):
         (run_dir / name).write_bytes((registry.artifacts_dir / "other_20261024T180918Z" / name).read_bytes())
 
@@ -131,7 +131,7 @@ async def test_incomplete_dir_becomes_completed_when_cli_finishes(registry):
 
 async def test_what_is_not_a_run_is_not_listed(registry):
     make_feb_run_dir(registry.artifacts_dir)
-    (registry.artifacts_dir / "empty_20261024T180917Z").mkdir()  # без snapshot
+    (registry.artifacts_dir / "empty_20261024T180917Z").mkdir()  # No snapshot.
     make_run_dir(registry.artifacts_dir, ".hidden_20261024T180917Z")
     make_run_dir(registry.artifacts_dir, "renamed-by-hand")
 
@@ -173,7 +173,7 @@ async def test_recover_finishes_orphans_only(registry):
     for record in (running, finished):
         await registry.update(TaskRef(TaskKind.RUN, record.id), TaskChange(state=TaskState.RUNNING, started_at=AT))
     await jobs.submit(TaskSpec(ref=TaskRef(TaskKind.RUN, known.id), name="d", config={}))
-    # воркер дописал summary, а переход до сервера не дошёл
+    # Worker wrote the summary, but the server missed the state transition.
     (finished.run_dir / "summary.aggregate.csv").write_text("scenario\nc\n", encoding="utf-8")
 
     await registry.recover(jobs)
@@ -201,8 +201,8 @@ async def test_recover_keeps_last_progress_of_the_worker(registry):
                           (TaskRef(TaskKind.RUN, cancelled.id), cancelled.run_dir),
                           (TaskRef(TaskKind.BUILD, build.id), build.build_dir)):
         await registry.update(ref, TaskChange(state=TaskState.RUNNING, started_at=AT))
-        write_json(task_dir / PROGRESS, progress_to_json(progress))  # воркер успел до падения сервера
-    # сторожевой поток воркера отменил прогон и записал итог: в нём последний вызов, а не раз в секунду
+        write_json(task_dir / PROGRESS, progress_to_json(progress))  # Worker finished before the server crashed.
+    # Watchdog outcome contains the final callback, not just the throttled progress update.
     write_outcome(cancelled.run_dir, Outcome(state=TaskState.CANCELLED, final_progress=last))
 
     await registry.recover(InMemoryJobManager(registry))
@@ -266,7 +266,7 @@ def test_artifact_group_cannot_escape_root(group):
 
 
 async def test_previous_runs_subdirectory_is_read_under_new_default(tmp_path):
-    # Old default: results/runs/<id>; new default: results/<group>/<id>.
+    # Read legacy results/runs/<id> under the results root.
     root = tmp_path / "results"
     old = make_run_dir(root / "runs")
     registry = FileRegistry(root, root / "builds")

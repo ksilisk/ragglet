@@ -1,4 +1,4 @@
-// Путь поля конфига так, как его отдаёт API (ragglet-28 §3): "retrieval.sources[1].params".
+// API field path, e.g. retrieval.sources[1].params.
 
 export type PathSeg = string | number;
 export type Path = PathSeg[];
@@ -22,7 +22,7 @@ export function formatPath(path: readonly PathSeg[]): string {
   return out;
 }
 
-/** Шаблон пути: индексы списков заменены на []: "retrieval.sources[].params". */
+/** Replace list indices with [] to obtain a path pattern. */
 export function patternOf(path: readonly PathSeg[]): string {
   return formatPath(path).replace(/\[\d+\]/g, "[]");
 }

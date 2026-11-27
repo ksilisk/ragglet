@@ -6,7 +6,7 @@ import page from "../../test/fixtures/queries-page.json";
 import { json, mockApi, renderRoutes } from "../../test/render";
 import RunPage from "./RunPage";
 
-// Страница и деталь — настоящие ответы API на nfcorpus_hf (5 самых медленных запросов, PLAIN-1161).
+// Real API responses for the five slowest nfcorpus_hf queries and query PLAIN-1161.
 const ID = completed.id;
 const { summary, scenario_yaml, manifest, ...light } = completed;
 void manifest;
@@ -77,7 +77,7 @@ describe("вкладка «Запросы»", () => {
     await userEvent.click(screen.getByRole("button", { name: /^timeout/ }));
     const last = calls.filter((c) => c.path.startsWith(`/v1/runs/${ID}/queries?`)).at(-1)!;
     expect(last.path).toContain("outcome=timeout");
-    // смена фильтра закрывает панель: она была про другую выборку
+    // Changing filters closes details for the previous selection.
     expect(screen.queryByRole("region", { name: "Запрос PLAIN-1161" })).not.toBeInTheDocument();
   });
 });

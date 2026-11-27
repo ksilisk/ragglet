@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Scenario Meta
-         * @description JSON Schema сценария и то, чего в ней нет: модели нагрузки, источники, что реализовано.
+         * @description Return scenario JSON Schema plus load models, data sources and supported capabilities.
          */
         get: operations["scenario_meta_v1_meta_scenario_get"];
         put?: never;
@@ -50,7 +50,7 @@ export interface paths {
         };
         /**
          * Stand
-         * @description Сервисы, вычисления, код и очередь — живьём; недоступный сервис не роняет ответ.
+         * @description Report live services, compute, code and queue state; tolerate unavailable services.
          */
         get: operations["stand_v1_stand_get"];
         put?: never;
@@ -70,13 +70,13 @@ export interface paths {
         };
         /**
          * List Scenarios
-         * @description Библиотека сценариев: все *.yaml каталога, невалидные — с valid: false.
+         * @description List all scenario YAML files, marking schema-invalid drafts with valid=false.
          */
         get: operations["list_scenarios_v1_scenarios_get"];
         put?: never;
         /**
          * Create Scenario
-         * @description Новый сценарий из YAML (id — его name) или из snapshot прогона под новым name.
+         * @description Create a scenario from YAML (ID from name) or a run snapshot with a new name.
          */
         post: operations["create_scenario_v1_scenarios_post"];
         delete?: never;
@@ -96,7 +96,7 @@ export interface paths {
         get: operations["get_scenario_v1_scenarios__scenario_id__get"];
         /**
          * Put Scenario
-         * @description Сохранить: невалидное по схеме — черновиком (valid: false), битый YAML — 422, чужая правка — 409.
+         * @description Save schema-invalid drafts; reject malformed YAML (422) and concurrent edits (409).
          */
         put: operations["put_scenario_v1_scenarios__scenario_id__put"];
         post?: never;
@@ -153,7 +153,7 @@ export interface paths {
         };
         /**
          * List Indexes
-         * @description Коллекции со всех Qdrant из конфига сервера и кто из библиотеки на них ссылается.
+         * @description List collections across configured Qdrant endpoints and their library references.
          */
         get: operations["list_indexes_v1_indexes_get"];
         put?: never;
@@ -173,7 +173,7 @@ export interface paths {
         };
         /**
          * List Datasets
-         * @description Локальные датасеты под корнями сервера и hf-id из библиотеки и метаданных коллекций.
+         * @description List local datasets and HF IDs referenced by the library or collection metadata.
          */
         get: operations["list_datasets_v1_datasets_get"];
         put?: never;
@@ -193,13 +193,13 @@ export interface paths {
         };
         /**
          * List Runs
-         * @description Реестр прогонов с колонками сводки; per-query не читается.
+         * @description List run records and summary columns without reading per-query files.
          */
         get: operations["list_runs_v1_runs_get"];
         put?: never;
         /**
          * Post Run
-         * @description dry_run — синхронная проверка (200 или 422); иначе preflight и постановка в очередь (202).
+         * @description Validate synchronously with dry_run (200 or 422); otherwise preflight and enqueue (202).
          */
         post: operations["post_run_v1_runs_post"];
         delete?: never;
@@ -217,8 +217,8 @@ export interface paths {
         };
         /**
          * Compare
-         * @description Сравнение прогонов: различия snapshot и manifest по классам data / config / env (compare_trees)
-         *     и вердикт сопоставимости. Объявлен до /runs/{run_id}, иначе «compare» ушёл бы туда как id.
+         * @description Compare snapshot/manifest data, config and environment differences and report comparability.
+         *     Register before /runs/{run_id} so compare is not treated as an ID.
          */
         get: operations["compare_v1_runs_compare_get"];
         put?: never;
@@ -238,7 +238,7 @@ export interface paths {
         };
         /**
          * Get Run
-         * @description Лёгкий статус для опроса раз в секунду; тяжёлое — через include=summary,manifest,scenario.
+         * @description Return lightweight polling status; include=summary,manifest,scenario adds heavy data.
          */
         get: operations["get_run_v1_runs__run_id__get"];
         put?: never;
@@ -292,8 +292,8 @@ export interface paths {
         };
         /**
          * List Queries
-         * @description Строки per-query повтора: parquet или CSV, NaN -> null; списки и длинные тексты — в детали запроса.
-         *     fields — проекция для графиков: задержки всех запросов повтора одним ответом, без лишних колонок.
+         * @description Read per-query parquet or CSV, converting NaN to null; details hold lists and long text.
+         *     Use fields to project chart columns across a repeat without fetching unrelated data.
          */
         get: operations["list_queries_v1_runs__run_id__queries_get"];
         put?: never;
@@ -313,9 +313,9 @@ export interface paths {
         };
         /**
          * Get Query
-         * @description Один запрос: строка per-query, релевантные документы и финальная выдача с рангами. Оценки и
-         *     заголовки — из датасета прогона, тексты чанков — из Qdrant, если источники те же, что у
-         *     прогона; иначе grades и texts говорят, чего нет и почему.
+         * @description Return one query's row, relevance judgments and ranked results.
+         *     Read grades/titles from the run's dataset and chunk text from matching Qdrant sources;
+         *     grades and texts report unavailable data and reasons.
          */
         get: operations["get_query_v1_runs__run_id__queries__qid__get"];
         put?: never;
@@ -335,7 +335,7 @@ export interface paths {
         };
         /**
          * List Artifacts
-         * @description Файлы каталога прогона как есть, с run.json и task.log; служебные файлы менеджера скрыты.
+         * @description List run files including run.json and task.log, excluding manager internals.
          */
         get: operations["list_artifacts_v1_runs__run_id__artifacts_get"];
         put?: never;
@@ -355,7 +355,7 @@ export interface paths {
         };
         /**
          * Download Zip
-         * @description Весь каталог одним архивом: `<id>/<файл>`.
+         * @description Archive the run directory as <id>/<filename>.
          */
         get: operations["download_zip_v1_runs__run_id__artifacts_zip_get"];
         put?: never;
@@ -375,7 +375,7 @@ export interface paths {
         };
         /**
          * Download Artifact
-         * @description Один файл как есть. Путь строится только из имён листинга: «..» и чужие пути не проходят.
+         * @description Serve a listed file; reject parent traversal and paths outside the run directory.
          */
         get: operations["download_artifact_v1_runs__run_id__artifacts__name__get"];
         put?: never;
@@ -398,7 +398,7 @@ export interface paths {
         put?: never;
         /**
          * Post Build
-         * @description dry_run — что будет пересоздано (200 или 422); иначе проверка и постановка в очередь (202).
+         * @description Validate with dry_run (200 or 422); otherwise validate and enqueue (202).
          */
         post: operations["post_build_v1_builds_post"];
         delete?: never;
@@ -467,7 +467,7 @@ export interface paths {
         };
         /**
          * List Tasks
-         * @description Текущая задача стенда, затем очередь по порядку. Завершённые — это прогоны и сборки в реестре.
+         * @description Return the active task followed by queued tasks; completed tasks live in the registry.
          */
         get: operations["list_tasks_v1_tasks_get"];
         put?: never;
@@ -709,7 +709,7 @@ export interface components {
         };
         /**
          * CompareRun
-         * @description Прогон на странице сравнения: шапка и summary как есть.
+         * @description Run header and raw summary for comparison.
          */
         CompareRun: {
             /** Id */
@@ -889,7 +889,7 @@ export interface components {
         };
         /**
          * Problem
-         * @description Тело любого ответа не 2xx.
+         * @description Non-2xx error response body.
          */
         Problem: {
             /** Title */
@@ -1037,7 +1037,7 @@ export interface components {
         };
         /**
          * RunCompare
-         * @description Сравнение прогонов (ragglet-32 §9): различия из compare_trees и вердикт сопоставимости.
+         * @description Run differences from compare_trees and their comparability verdict.
          */
         RunCompare: {
             /** Runs */
@@ -1055,7 +1055,7 @@ export interface components {
         };
         /**
          * RunItem
-         * @description Строка списка прогонов: запись реестра и колонки сводки, без чтения per-query.
+         * @description Run list row with summary columns; no per-query reads.
          */
         RunItem: {
             /** Id */
@@ -1208,7 +1208,7 @@ export interface components {
         };
         /**
          * ScenarioCreate
-         * @description Ровно одно из yaml / from_run.
+         * @description Exactly one of yaml or from_run is required.
          */
         ScenarioCreate: {
             /** Yaml */
@@ -1522,7 +1522,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1571,7 +1571,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1624,7 +1624,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1673,7 +1673,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1744,7 +1744,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1793,7 +1793,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1846,7 +1846,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1895,7 +1895,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1950,20 +1950,20 @@ export interface operations {
         parameters: {
             query?: {
                 state?: components["schemas"]["TaskState"] | null;
-                /** @description имя сценария: история сценария */
+                /** @description Scenario name to filter its run history */
                 scenario?: string | null;
                 scenario_id?: string | null;
-                /** @description source:id — любая ревизия; с @ревизией — точная */
+                /** @description source:id matches any revision; append @revision for an exact match */
                 dataset?: string | null;
                 collection?: string | null;
                 tag?: string | null;
                 since?: string | null;
                 until?: string | null;
-                /** @description подстрока в id, имени, описании, тегах, датасете, коллекции */
+                /** @description Substring in ID, name, description, tags, dataset or collection */
                 q?: string | null;
-                /** @description ключ сортировки, '-' — по убыванию; null всегда в конце */
+                /** @description Sort key; prefix with '-' for descending order; nulls always last */
                 sort?: string;
-                /** @description k для ndcg и recall */
+                /** @description k for nDCG and Recall */
                 k?: number;
                 offset?: number;
                 limit?: number;
@@ -1983,7 +1983,7 @@ export interface operations {
                     "application/json": components["schemas"]["RunList"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2025,7 +2025,7 @@ export interface operations {
                     "application/json": components["schemas"]["RunAccepted"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2039,7 +2039,7 @@ export interface operations {
     compare_v1_runs_compare_get: {
         parameters: {
             query: {
-                /** @description 2–6 id прогонов через запятую; первый — базовый */
+                /** @description 2–6 comma-separated run IDs; the first is the baseline */
                 ids: string;
             };
             header?: never;
@@ -2066,7 +2066,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2216,14 +2216,14 @@ export interface operations {
                 repeat?: number;
                 /** @description ok | timeout | error */
                 outcome?: string | null;
-                /** @description промах при k: первый релевантный дальше k */
+                /** @description Miss at k: the first relevant rank exceeds k */
                 miss_at?: number | null;
                 min_total_ms?: number | null;
-                /** @description подстрока в qid или тексте запроса */
+                /** @description Substring in the query ID or text */
                 q?: string | null;
-                /** @description колонка или first_relevant_rank, '-' — по убыванию */
+                /** @description Column or first_relevant_rank; prefix with '-' for descending order */
                 sort?: string | null;
-                /** @description колонки строки через запятую; незнакомые пропускаются */
+                /** @description Comma-separated row columns; unknown names are ignored */
                 fields?: string | null;
                 offset?: number;
                 limit?: number;
@@ -2263,7 +2263,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2315,7 +2315,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2364,7 +2364,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2411,7 +2411,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2459,7 +2459,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2475,14 +2475,14 @@ export interface operations {
             query?: {
                 state?: components["schemas"]["TaskState"] | null;
                 profile_id?: string | null;
-                /** @description source:id — любая ревизия; с @ревизией — точная */
+                /** @description source:id matches any revision; append @revision for an exact match */
                 dataset?: string | null;
-                /** @description среди целей сборки */
+                /** @description Match any build target */
                 collection?: string | null;
                 since?: string | null;
                 until?: string | null;
                 q?: string | null;
-                /** @description ключ сортировки, '-' — по убыванию; null всегда в конце */
+                /** @description Sort key; prefix with '-' for descending order; nulls always last */
                 sort?: string;
                 offset?: number;
                 limit?: number;
@@ -2502,7 +2502,7 @@ export interface operations {
                     "application/json": components["schemas"]["BuildList"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2544,7 +2544,7 @@ export interface operations {
                     "application/json": components["schemas"]["BuildAccepted"];
                 };
             };
-            /** @description Unprocessable Content */
+            /** @description Unprocessable Entity */
             422: {
                 headers: {
                     [name: string]: unknown;

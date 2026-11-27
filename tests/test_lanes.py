@@ -17,7 +17,7 @@ from ragglet.stores.bm25_store import KeywordBm25Store
 
 
 class _Probe:
-    """Синхронная работа, которая считает, сколько её копий идёт одновременно."""
+    """Synchronous workload that counts concurrent calls."""
 
     def __init__(self, seconds: float):
         self.seconds = seconds
@@ -54,7 +54,7 @@ async def test_lane_runs_one_call_at_a_time_without_blocking_event_loop():
 
     assert probe.peak == 1
     assert probe.finished == 3
-    assert ticks >= 8  # ~150 мс работы в потоке, event loop всё это время свободен
+    assert ticks >= 8  # Thread runs for about 150 ms while the event loop remains responsive.
 
 
 async def test_lane_timeout_fires_after_the_call_and_leaves_nothing_running():

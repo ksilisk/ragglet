@@ -71,6 +71,6 @@ class BM25Index:
             return []
         scored = [(i, self.score(q, i)) for i in range(self.N)]
         scored.sort(key=lambda x: x[1], reverse=True)
-        # отсекаем нули
+        # Exclude zero scores.
         out = [(i, sc) for i, sc in scored[:k] if sc > 0]
         return out

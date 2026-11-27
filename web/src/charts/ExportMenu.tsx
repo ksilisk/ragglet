@@ -4,7 +4,7 @@ import { Button } from "../ui/Button";
 import { Menu } from "../ui/Menu";
 import type { ChartExport } from "./Chart";
 
-/** «⤓» в шапке карточки графика: SVG или PNG, всегда в светлой теме (решение 3 ревью). */
+/** Export SVG or PNG using the light theme. */
 export function ExportMenu({ target }: { target: RefObject<ChartExport | null> }) {
   const t = useT();
   return (
@@ -22,7 +22,7 @@ export function ExportMenu({ target }: { target: RefObject<ChartExport | null> }
   );
 }
 
-/** Кнопка «CSV» в шапке карточки таблицы. */
+/** CSV export button for table cards. */
 export function CsvButton({ onClick }: { onClick: () => void }) {
   const t = useT();
   return (

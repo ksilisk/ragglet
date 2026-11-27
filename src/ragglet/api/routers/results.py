@@ -40,7 +40,7 @@ ERRORS = {404: {"model": Problem}, 409: {"model": Problem}, 422: {"model": Probl
 
 @contextmanager
 def problems(run_id: str) -> Iterator[None]:
-    """Ожидаемые ошибки реестра — Problem с их кодом и статусом."""
+    """Convert expected registry failures to Problems with their original codes and statuses."""
     try:
         yield
     except RegistryError as e:
@@ -54,17 +54,16 @@ async def list_queries(
         svc: Svc,
         repeat: Annotated[int, Query(ge=0)] = 0,
         outcome: Annotated[str | None, Query(description="ok | timeout | error")] = None,
-        miss_at: Annotated[int | None, Query(ge=1, description="промах при k: первый релевантный дальше k")] = None,
+        miss_at: Annotated[int | None, Query(ge=1, description="Miss at k: the first relevant rank exceeds k")] = None,
         min_total_ms: Annotated[float | None, Query(ge=0)] = None,
-        q: Annotated[str | None, Query(description="подстрока в qid или тексте запроса")] = None,
-        sort: Annotated[str | None, Query(description="колонка или first_relevant_rank, '-' — по убыванию")] = None,
-        fields: Annotated[str | None, Query(description="колонки строки через запятую; незнакомые пропускаются")] = None,
+        q: Annotated[str | None, Query(description="Substring in the query ID or text")] = None,
+        sort: Annotated[str | None, Query(description="Column or first_relevant_rank; prefix with '-' for descending order")] = None,
+        fields: Annotated[str | None, Query(description="Comma-separated row columns; unknown names are ignored")] = None,
         offset: Annotated[int, Query(ge=0)] = 0,
         limit: Annotated[int, Query(ge=1, le=5000)] = 100,
 ) -> QueryPageOut:
-    """
-    Строки per-query повтора: parquet или CSV, NaN -> null; списки и длинные тексты — в детали запроса.
-    fields — проекция для графиков: задержки всех запросов повтора одним ответом, без лишних колонок.
+    """Read per-query parquet or CSV, converting NaN to null; details hold lists and long text.
+    Use fields to project chart columns across a repeat without fetching unrelated data.
     """
     await _record(svc, run_id)
     names = tuple(name for part in fields.split(",") if (name := part.strip())) if fields is not None else None
@@ -79,10 +78,9 @@ async def list_queries(
 
 @router.get("/runs/{run_id}/queries/{qid}", responses=ERRORS)
 async def get_query(run_id: str, qid: str, svc: Svc, repeat: Annotated[int, Query(ge=0)] = 0) -> QueryDetail:
-    """
-    Один запрос: строка per-query, релевантные документы и финальная выдача с рангами. Оценки и
-    заголовки — из датасета прогона, тексты чанков — из Qdrant, если источники те же, что у
-    прогона; иначе grades и texts говорят, чего нет и почему.
+    """Return one query's row, relevance judgments and ranked results.
+    Read grades/titles from the run's dataset and chunk text from matching Qdrant sources;
+    grades and texts report unavailable data and reasons.
     """
     record = await _record(svc, run_id)
     with problems(run_id):
@@ -126,7 +124,7 @@ async def get_query(run_id: str, qid: str, svc: Svc, repeat: Annotated[int, Quer
 
 @router.get("/runs/{run_id}/artifacts", responses=ERRORS)
 async def list_artifacts(run_id: str, svc: Svc) -> list[ArtifactOut]:
-    """Файлы каталога прогона как есть, с run.json и task.log; служебные файлы менеджера скрыты."""
+    """List run files including run.json and task.log, excluding manager internals."""
     await _record(svc, run_id)
     return [ArtifactOut(name=a.name, size=a.size, modified_at=a.modified_at)
             for a in await svc.registry.artifacts(run_id)]
@@ -134,7 +132,7 @@ async def list_artifacts(run_id: str, svc: Svc) -> list[ArtifactOut]:
 
 @router.get("/runs/{run_id}/artifacts.zip", responses=ERRORS, response_class=StreamingResponse)
 async def download_zip(run_id: str, svc: Svc) -> StreamingResponse:
-    """Весь каталог одним архивом: `<id>/<файл>`."""
+    """Archive the run directory as <id>/<filename>."""
     record = await _record(svc, run_id)
     names = [a.name for a in await svc.registry.artifacts(run_id)]
     archive = await anyio.to_thread.run_sync(zip_artifacts, record.run_dir, names)
@@ -144,7 +142,7 @@ async def download_zip(run_id: str, svc: Svc) -> StreamingResponse:
 
 @router.get("/runs/{run_id}/artifacts/{name}", responses=ERRORS, response_class=FileResponse)
 async def download_artifact(run_id: str, name: str, svc: Svc) -> FileResponse:
-    """Один файл как есть. Путь строится только из имён листинга: «..» и чужие пути не проходят."""
+    """Serve a listed file; reject parent traversal and paths outside the run directory."""
     record = await _record(svc, run_id)
     if name not in {a.name for a in await svc.registry.artifacts(run_id)}:
         raise problem_error(404, "artifact.not_found", "Not found", f"run {run_id!r} has no file {name!r}",

@@ -6,7 +6,7 @@ import { PHASE_HINT, PHASE_LABEL, UNIT, phaseOf } from "../lib/task";
 import { useNow } from "../lib/useNow";
 import { ProgressBar } from "./Layout";
 
-/** Строка «Запросы · 120 / 323 · повтор 1 из 1 … прошло · осталось ≈» и полоса — Стенд и шапка задачи. */
+/** Task progress bar with counts, repeats, elapsed time and estimated time remaining. */
 export function TaskProgress({ kind, state, progress, plan, startedAt, big }: {
   kind: S["TaskKind"];
   state: S["TaskState"];

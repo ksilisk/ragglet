@@ -9,7 +9,7 @@ SourceStatus = Literal["not_started", "ok", "timeout", "unavailable", "cancelled
 
 @dataclass
 class RetrievalDiagnostics:
-    """Состояние одного запроса; индексы источников совпадают с колонками задержек."""
+    """Per-query diagnostics; source indices match latency columns."""
 
     status: RetrievalStatus = "not_run"
     sources: dict[int, SourceStatus] = field(default_factory=dict)

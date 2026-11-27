@@ -11,9 +11,8 @@ T = TypeVar("T")
 
 class Lane:
     """
-    Очередь к локальному компоненту, который считает на CPU: один вызов за раз, в отдельном
-    потоке, чтобы event loop продолжал принимать ответы сети. Начатый вызов не бросается:
-    таймаут срабатывает, когда он закончился, и фоновых вычислений не остаётся.
+    Serialize local CPU calls in a worker thread while the event loop handles network I/O. In-flight
+    calls finish before cancellation is delivered, leaving no background computation.
     """
 
     def __init__(self) -> None:
@@ -21,6 +20,6 @@ class Lane:
 
     async def run(self, fn: Callable[..., T], *args: object) -> T:
         result = await anyio.to_thread.run_sync(fn, *args, limiter=self._limiter)
-        # экранированный вызов сам не доставляет просроченный дедлайн, checkpoint доставляет
+        # The shielded call cannot deliver an expired deadline; the checkpoint does.
         await anyio.lowlevel.checkpoint()
         return result

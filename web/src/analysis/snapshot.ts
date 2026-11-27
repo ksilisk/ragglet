@@ -1,12 +1,9 @@
 import { parseYaml } from "../config/yamlDoc";
 import type { Stage } from "./summary";
 
-/**
- * Что вкладкам результата нужно из snapshot сценария (?include=scenario). Snapshot — полный дамп
- * конфига, но у импортированных старых прогонов ключей может не быть: тогда null, а не умолчание.
- */
+/** Read result-tab fields from the scenario snapshot. Missing keys in older imported runs remain null, not defaults. */
 export interface SnapshotFacts {
-  stagesOff: Stage[]; // выключенные в сценарии стадии
+  stagesOff: Stage[]; // Stages disabled in the scenario.
   cache: { enabled: boolean; emb: boolean; ret: boolean };
   totalBudgetMs: number | null; // timeouts.total_ms
   stageBudgetMs: Partial<Record<Stage, number>>;

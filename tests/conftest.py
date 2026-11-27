@@ -14,7 +14,7 @@ import pytest  # noqa: E402
 
 @pytest.fixture
 def stand(tmp_path, monkeypatch):
-    """API-сервер на копии библиотеки, с фейковыми Qdrant и Redis и заглушками jobs/registry."""
+    """API over a copied library, fake services, and stub job and registry implementations."""
     from api_support import make_stand
 
     return make_stand(tmp_path, monkeypatch)

@@ -32,7 +32,7 @@ class EvalDataset:
 
 
 def eval_items(ds: ParsedDataset, split: str, limit: int) -> list[QueryItem]:
-    """Запросы split с релевантными документами, по qid; первые `limit`."""
+    """Return up to limit queries with relevant documents, ordered by qid."""
     relevant: dict[str, dict[str, int]] = {}
     for record in ds.qrels[split]:
         if record.grade > 0:
@@ -51,7 +51,7 @@ def eval_sha256(items: list[QueryItem]) -> str:
 
 
 def load_eval_dataset(cfg: DatasetConfig) -> EvalDataset:
-    """Валидирует датасет сценария (corpus + его split) и собирает eval-набор с хэшами."""
+    """Validate the corpus and selected split, then build the evaluation set with content hashes."""
     resolved = resolve_dataset(cfg.source, cfg.id, cfg.revision)
     label = describe_dataset(cfg.source, cfg.id, resolved.revision)
     ds, warnings = validate_dataset(resolved.path, [cfg.split], label=label)

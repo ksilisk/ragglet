@@ -13,10 +13,7 @@ class Chunk:
 
 
 def recursive_chunk(text: str, chunk_size: int, chunk_overlap: int) -> list[str]:
-    """
-    Простая реализация: режем по символам с overlap.
-    Для НИР-2 достаточно. Потом можно улучшить: по предложениям/абзацам.
-    """
+    """Split text by character count with overlap."""
     text = text.strip()
     if not text:
         return []

@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def cached_model_revision(repo_id: str, revision: str | None) -> str | None:
-    """Коммит snapshot модели в кэше HF (после загрузки); None для локального пути."""
+    """Return the loaded HF snapshot commit, or None for a local path."""
     if Path(repo_id).exists():
         return None
     from huggingface_hub import try_to_load_from_cache

@@ -4,7 +4,7 @@ import { getAt, parsePath } from "../config/paths";
 import { bindIssues, isStale, sectionMarks, type BoundIssue } from "../config/registry";
 import { useEditor, useEditorContext } from "./store";
 
-/** Проблемы последней проверки, привязанные к полям; у правленых после проверки полей — скрыты. */
+/** Attach server issues to fields; hide issues for fields edited since validation. */
 export function useVisibleIssues(): BoundIssue[] {
   const { registry } = useEditorContext();
   const check = useEditor((s) => s.check);
@@ -33,7 +33,7 @@ export function useHintsAt(path: string): Hint[] {
   return useMemo(() => hints.filter((h) => h.path === path), [hints, path]);
 }
 
-/** Значение поля по пути (из разобранного текста) и умолчание схемы для плейсхолдера. */
+/** Read the parsed value and schema default used as a placeholder. */
 export function useValue<T = unknown>(path: string): T | undefined {
   const segs = useMemo(() => parsePath(path), [path]);
   return useEditor((s) => getAt(s.parsed.data, segs)) as T | undefined;

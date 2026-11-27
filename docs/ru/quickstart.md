@@ -115,10 +115,5 @@ NFCorpus — поиск публикаций по вопросам о питан
 и `RAGGLET_REDIS_URL` перед стартом. Клиент выбирает другой сервер через
 `--api URL` или `RAGGLET_API_URL`.
 
-## Несколько источников
-
-[Кластер Qdrant](../../docker/cluster/README.md) и
-[fanout](../../docker/fanout/README.md) имеют отдельные инструкции и проверки.
-
 Дальше: [свои данные](datasets.md), [настройка сценария](configuration.md),
 [разбор результатов](results.md).

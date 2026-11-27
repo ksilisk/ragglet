@@ -7,8 +7,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Ranking:
-    grades: list[int]  # grade каждого ранга после дедупа, 0 — нерелевантен
-    ideal: list[int] | None  # grades всех релевантных из qrels по убыванию; None — неизвестно
+    grades: list[int]  # Relevance grades after deduplication; 0 means irrelevant.
+    ideal: list[int] | None  # All positive qrels grades in descending order; None means unknown.
 
 
 def _hits(ranking: Ranking, k: int) -> int:
@@ -43,7 +43,7 @@ def r_cap_at_k(ranking: Ranking, k: int) -> float:
 
 
 def _dcg(grades: list[int], k: int) -> float:
-    # линейный gain = grade, как ndcg_cut в trec_eval (BEIR, MTEB)
+    # Linear gain equals grade, matching trec_eval ndcg_cut (BEIR, MTEB).
     return sum(grade / math.log2(rank + 1) for rank, grade in enumerate(grades[:k], start=1) if grade > 0)
 
 
@@ -57,7 +57,7 @@ def ndcg_at_k(ranking: Ranking, k: int) -> float:
 @dataclass(frozen=True)
 class MetricSpec:
     fn: Callable[[Ranking, int], float]
-    # метрике нужно знать все релевантные единицы (Ranking.ideal), а это известно только на doc-level
+    # Requires all relevant items (Ranking.ideal), known only at document level.
     needs_ideal: bool = False
 
 
@@ -72,7 +72,7 @@ METRICS: dict[str, MetricSpec] = {
 
 
 def metrics_for_level(level: str) -> list[str]:
-    """Метрики, допустимые на уровне: chunk — без тех, кому нужны все релевантные единицы."""
+    """Exclude chunk metrics that require the complete set of relevant items."""
     if level == "chunk":
         return [name for name, spec in METRICS.items() if not spec.needs_ideal]
     return list(METRICS)

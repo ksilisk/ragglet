@@ -44,9 +44,8 @@ async def _write(library: ConfigLibrary, entry_id: str, body: ConfigWrite, respo
         response.status_code = 201
     return document(entry)
 
-# -----------------------
-# Сценарии
-# -----------------------
+
+# Scenarios
 
 
 def scenario_item(entry: LibraryEntry, last_run: RunBrief | None) -> ScenarioItem:
@@ -75,7 +74,7 @@ def scenario_item(entry: LibraryEntry, last_run: RunBrief | None) -> ScenarioIte
 
 @router.get("/scenarios", tags=["scenarios"])
 async def list_scenarios(svc: Svc) -> list[ScenarioItem]:
-    """Библиотека сценариев: все *.yaml каталога, невалидные — с valid: false."""
+    """List all scenario YAML files, marking schema-invalid drafts with valid=false."""
     items = []
     for entry in await anyio.to_thread.run_sync(svc.scenarios.list):
         page = await svc.registry.list_runs(RunQuery(scenario_id=entry.id, limit=1))
@@ -88,16 +87,16 @@ async def list_scenarios(svc: Svc) -> list[ScenarioItem]:
 
 @router.post("/scenarios", tags=["scenarios"], status_code=201, responses=ERRORS)
 async def create_scenario(body: ScenarioCreate, svc: Svc) -> ConfigDocument:
-    """Новый сценарий из YAML (id — его name) или из snapshot прогона под новым name."""
+    """Create a scenario from YAML (ID from name) or a run snapshot with a new name."""
     text = body.yaml
     if body.from_run is not None:
         record = await svc.registry.get_run(body.from_run)
         if record is None:
             raise problem_error(422, "run.not_found", "Request is invalid", f"run {body.from_run!r} not found",
                                 path="from_run")
-        run = {k: v for k, v in record.scenario["run"].items() if k != "artifacts_dir"}  # серверный путь
+        run = {k: v for k, v in record.scenario["run"].items() if k != "artifacts_dir"}  # Server-side path.
         text = snapshot_yaml(record.scenario, name=body.name, run=run)
-    assert text is not None  # ScenarioCreate требует ровно один источник
+    assert text is not None  # ScenarioCreate requires exactly one source.
     return document(await anyio.to_thread.run_sync(svc.scenarios.create, text))
 
 
@@ -108,7 +107,7 @@ async def get_scenario(scenario_id: EntryId, svc: Svc) -> ConfigDocument:
 
 @router.put("/scenarios/{scenario_id}", tags=["scenarios"], responses=ERRORS)
 async def put_scenario(scenario_id: EntryId, body: ConfigWrite, response: Response, svc: Svc) -> ConfigDocument:
-    """Сохранить: невалидное по схеме — черновиком (valid: false), битый YAML — 422, чужая правка — 409."""
+    """Save schema-invalid drafts; reject malformed YAML (422) and concurrent edits (409)."""
     return await _write(svc.scenarios, scenario_id, body, response)
 
 
@@ -116,9 +115,8 @@ async def put_scenario(scenario_id: EntryId, body: ConfigWrite, response: Respon
 async def delete_scenario(scenario_id: EntryId, svc: Svc, etag: Annotated[str | None, Query()] = None) -> None:
     await anyio.to_thread.run_sync(svc.scenarios.delete, scenario_id, etag)
 
-# -----------------------
-# Профили индексов
-# -----------------------
+
+# Index profiles
 
 
 def profile_item(entry: LibraryEntry, last_build: BuildBrief | None) -> IndexProfileItem:

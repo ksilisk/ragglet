@@ -15,7 +15,7 @@ _UNLINK_BATCH = 1000
 
 
 async def redis_version(endpoint: str, timeout: float) -> str:
-    """Версия сервера по INFO server; ServiceUnavailable — не ответил за timeout."""
+    """Read the version with INFO server; raise ServiceUnavailable on timeout."""
     try:
         client = redis.from_url(endpoint, socket_connect_timeout=timeout, socket_timeout=timeout)
         try:
@@ -56,11 +56,11 @@ class RedisEmbeddingCache:
 
     async def set(self, text: str, vector: list[float]) -> None:
         key = self._key(text)
-        self._written.add(key)  # до записи: прерванный set тоже убираем
+        self._written.add(key)  # Track before writing so interrupted SET calls are also cleaned up.
         await self.redis.set(key, json.dumps(vector), ex=self.ttl)
 
     async def delete_written(self) -> None:
-        """Удаляет только ключи, записанные этим экземпляром."""
+        """Delete only keys written by this instance."""
         keys, self._written = list(self._written), set()
         for i in range(0, len(keys), _UNLINK_BATCH):
             await self.redis.unlink(*keys[i:i + _UNLINK_BATCH])

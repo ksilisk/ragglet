@@ -10,68 +10,68 @@ from ragglet.core.issues import Issue
 from ragglet.jobs.protocol import JobManager, ProgressInfo, TaskFailure, TaskRef, TaskState
 from ragglet.storage.layout import StorageTarget
 
-Origin = Literal["api", "import"]  # import — каталог без run.json: CLI до ragglet-37 и старые прогоны
+Origin = Literal["api", "import"]  # import denotes a legacy artifact directory without run.json.
 
 
 @dataclass(frozen=True)
 class NewRun:
     name: str
-    scenario_id: str | None  # ссылка на сценарий библиотеки из запроса
-    scenario: dict[str, Any]  # cfg.model_dump(): ровно то, что ляжет в scenario.snapshot
-    etag: str  # sha256 текста сценария (у «Повторить» — версия файла библиотеки): «изменился после прогона»
+    scenario_id: str | None  # Library scenario reference supplied in the request.
+    scenario: dict[str, Any]  # cfg.model_dump(), identical to scenario.snapshot.
+    etag: str  # Scenario text SHA-256; reruns use the matching library revision for change detection.
     tags: list[str]
     dataset: str  # label
     collection: str  # primary target
     plan: RunPlan
-    warnings: list[Issue]  # preflight при постановке
+    warnings: list[Issue]  # Preflight result at enqueue time.
 
 
 @dataclass(frozen=True)
 class RunMetrics:
-    """Колонки списка прогонов: из summary.aggregate.json, без пересчёта."""
+    """Run-list metrics from summary.aggregate.json, without recomputation."""
 
     repeats: int | None
-    means: dict[str, float]  # колонка summary -> среднее по повторам (`<col>_mean_over_repeats`), без NaN
+    means: dict[str, float]  # Summary column to <col>_mean_over_repeats, excluding NaN.
 
 
 @dataclass(frozen=True)
 class RunRecord:
-    id: str  # "<name>_<UTC постановки>[-N]", оно же имя каталога прогона
+    id: str  # <name>_<enqueue UTC>[-N], also the run directory name.
     run_dir: Path
     name: str
     scenario_id: str | None
     scenario: dict[str, Any]
-    etag: str | None  # None — импортирован: текста сценария не было
+    etag: str | None  # None for imports without scenario text.
     tags: list[str]
     dataset: str
     collection: str
-    plan: RunPlan | None  # None — импортирован: preflight при постановке не было
+    plan: RunPlan | None  # None for imports without enqueue-time preflight.
     warnings: list[Issue]
     state: TaskState
     enqueued_at: datetime
     started_at: datetime | None = None
     finished_at: datetime | None = None
     failure: TaskFailure | None = None
-    final_progress: ProgressInfo | None = None  # «отменён, выполнено 420 / 969»
-    origin: Origin = "api"  # в run.json не пишется: import — это каталог без него
-    metrics: RunMetrics | None = None  # производное из summary.aggregate.json; в run.json не пишется
+    final_progress: ProgressInfo | None = None  # Final progress, including cancelled or failed tasks.
+    origin: Origin = "api"  # Not persisted in run.json: imports have no registry file.
+    metrics: RunMetrics | None = None  # Derived from summary.aggregate.json; not stored in run.json.
 
 
 @dataclass(frozen=True)
 class NewBuild:
-    name: str  # id профиля
-    profile_id: str | None  # ссылка на профиль библиотеки из запроса
+    name: str  # Profile ID.
+    profile_id: str | None  # Library profile reference supplied in the request.
     profile: dict[str, Any]
     etag: str
     dataset: str
-    targets: list[StorageTarget]  # коллекции, которые будут пересозданы
+    targets: list[StorageTarget]  # Collections to recreate.
     warnings: list[Issue]
 
 
 @dataclass(frozen=True)
 class BuildRecord:
-    id: str  # "<id профиля>_<UTC постановки>[-N]"
-    build_dir: Path  # build.json и файлы менеджера задач; в TaskSpec уходит как run_dir
+    id: str  # <profile ID>_<enqueue UTC>[-N].
+    build_dir: Path  # Directory for build.json and task files; passed to TaskSpec as run_dir.
     name: str
     profile_id: str | None
     profile: dict[str, Any]
@@ -85,12 +85,12 @@ class BuildRecord:
     finished_at: datetime | None = None
     failure: TaskFailure | None = None
     final_progress: ProgressInfo | None = None
-    result: dict[str, Any] | None = None  # documents и записанные метаданные
+    result: dict[str, Any] | None = None  # Document count and written metadata.
 
 
 @dataclass(frozen=True)
 class TaskChange:
-    """Что меняет менеджер задач при переходах состояния; None — поле не меняется."""
+    """State-transition fields updated by the manager; None leaves a field unchanged."""
 
     state: TaskState | None = None
     started_at: datetime | None = None
@@ -102,7 +102,7 @@ class TaskChange:
 
 @dataclass(frozen=True)
 class RunQuery:
-    """Фильтры списка прогонов; 30 добавляет свои поля, не меняя смысла этих."""
+    """Run-list filters."""
 
     scenario_id: str | None = None
     name: str | None = None
@@ -112,11 +112,11 @@ class RunQuery:
     until: datetime | None = None
     offset: int = 0
     limit: int = 50
-    dataset: str | None = None  # "hf:BeIR/nfcorpus" — любая ревизия; с "@…" — точная
+    dataset: str | None = None  # hf:BeIR/nfcorpus matches any revision; @revision selects one.
     collection: str | None = None
-    text: str | None = None  # подстрока в id, имени, описании, тегах, датасете, коллекции
-    sort: str = "-enqueued_at"  # ключ из RUN_SORT_KEYS, "-" — по убыванию; null всегда в конце
-    k: int = 10  # для колонок ndcg и recall
+    text: str | None = None  # Substring in ID, name, description, tags, dataset or collection.
+    sort: str = "-enqueued_at"  # RUN_SORT_KEYS entry; prefix - for descending, nulls always last.
+    k: int = 10  # Cutoff for nDCG and recall columns.
 
 
 @dataclass(frozen=True)
@@ -126,7 +126,7 @@ class BuildQuery:
     offset: int = 0
     limit: int = 50
     dataset: str | None = None
-    collection: str | None = None  # среди целей сборки
+    collection: str | None = None  # Match among build targets.
     since: datetime | None = None
     until: datetime | None = None
     text: str | None = None
@@ -139,11 +139,11 @@ class QueryFilter:
     outcome: str | None = None
     offset: int = 0
     limit: int = 100
-    miss_at: int | None = None  # первый релевантный дальше k или не найден
+    miss_at: int | None = None  # First relevant document ranks below k or is absent.
     min_total_ms: float | None = None
-    text: str | None = None  # подстрока в qid или query
-    sort: str | None = None  # колонка файла или first_relevant_rank; None — порядок файла
-    fields: tuple[str, ...] | None = None  # только эти колонки строки; незнакомые пропускаются
+    text: str | None = None  # Substring in qid or query.
+    sort: str | None = None  # Artifact column or first_relevant_rank; None preserves file order.
+    fields: tuple[str, ...] | None = None  # Requested row columns; unknown columns are skipped.
 
 
 @dataclass(frozen=True)
@@ -155,9 +155,9 @@ class Page[T]:
 @dataclass(frozen=True)
 class QueryPage(Page[dict[str, Any]]):
     repeat: int
-    repeats: list[int]  # какие повторы записаны
+    repeats: list[int]  # Repeats with recorded artifacts.
     source: str  # "per_query.repeat0.parquet"
-    columns: list[str]  # колонки строки: у старых поколений формата их меньше
+    columns: list[str]  # Available columns; legacy formats have fewer.
 
 
 @dataclass(frozen=True)
@@ -174,19 +174,19 @@ class Artifact:
 
 
 class RegistryError(Exception):
-    """Ожидаемая ошибка чтения прогона: API отдаёт её Problem с этим статусом и кодом."""
+    """Expected artifact-read failure; the API returns a Problem with this status and code."""
 
     def __init__(self, status: int, code: str, message: str, path: str | None = None):
         super().__init__(message)
         self.status, self.code, self.message = status, code, message
-        self.path = path  # параметр запроса, к которому относится ошибка
+        self.path = path  # Affected query parameter.
 
 
 class Registry(Protocol):
-    """Долговечные записи всех прогонов и сборок (ragglet-30)."""
+    """Persistent records for all runs and builds."""
 
     async def create_run(self, new: NewRun) -> RunRecord:
-        """Резервирует уникальный id: при совпадении — суффикс -2, -3."""
+        """Reserve a unique ID, appending -2, -3, etc. on collision."""
         ...
 
     async def create_build(self, new: NewBuild) -> BuildRecord: ...
@@ -208,13 +208,16 @@ class Registry(Protocol):
     async def artifacts(self, run_id: str) -> list[Artifact]: ...
 
     async def queries(self, run_id: str, query: QueryFilter) -> QueryPage:
-        """RegistryError — нет per-query, повтора, колонки для фильтра или файл не читается."""
+        """
+        Raise RegistryError for missing per-query artifacts, repeats, filter columns or unreadable
+        files.
+        """
         ...
 
     async def query_row(self, run_id: str, repeat: int, qid: str) -> dict[str, Any] | None:
-        """Строка per-query целиком, со списками и текстами; None — нет такого qid."""
+        """Return the full per-query row including lists and text, or None for an unknown qid."""
         ...
 
     async def recover(self, jobs: JobManager) -> None:
-        """При старте сервера: queued/running, которых менеджер не знает, — в терминальное состояние."""
+        """On startup, finalize queued/running records unknown to the manager."""
         ...

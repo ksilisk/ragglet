@@ -1,10 +1,6 @@
 import type { CacheLayer, Stage } from "./summary";
 
-/**
- * Per-query колонками для графиков задержек (ragglet-32 §3): только нужные поля всех запросов
- * повтора (`fields`), без текстов и списков. Чистые функции над строками — CDF, счётчики стадий,
- * группы линии времени, накопительная доля попаданий кэша.
- */
+/** Column projections for per-query charts, without text or lists; pure transforms for CDFs, stage counts, timelines and cache rates. */
 export type QueryRow = Record<string, unknown>;
 
 export const CHART_FIELDS = [
@@ -24,20 +20,20 @@ export const CHART_FIELDS = [
 ];
 
 export interface RepeatRows {
-  repeats: number[]; // какие повторы записаны
+  repeats: number[]; // Available repeats.
   columns: string[];
   rows: Map<number, QueryRow[]>;
 }
 
 const numeric = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-/** Эмпирическая функция распределения: точки (x, доля запросов не медленнее x), x по возрастанию. */
+/** Empirical CDF: ascending x values and the fraction of queries with latency <= x. */
 export function cdf(values: Array<number | null>): Array<[number, number]> {
   const xs = values.filter((v): v is number => v !== null).sort((a, b) => a - b);
   const n = xs.length;
   const out: Array<[number, number]> = [];
   xs.forEach((x, i) => {
-    // одинаковые значения — одна точка с верхней долей
+    // Collapse ties to one point at the upper cumulative fraction.
     if (i + 1 < n && xs[i + 1] === x) return;
     out.push([x, (i + 1) / n]);
   });
@@ -50,7 +46,7 @@ export function column(rows: QueryRow[], name: string): Array<number | null> {
   return rows.map((row) => numeric(row[name]));
 }
 
-/** Сколько запросов завершили стадию: непустые lat_<стадия>_ms (docs/ru/metrics.md). */
+/** Count completed stages from nonempty lat_<stage>_ms fields; see docs/en/metrics.md. */
 export function stageCount(rows: QueryRow[], stage: Stage | "total"): number {
   return column(rows, latencyColumn(stage)).filter((v) => v !== null).length;
 }
@@ -58,10 +54,10 @@ export function stageCount(rows: QueryRow[], stage: Stage | "total"): number {
 export type ColorBy = "outcome" | CacheLayer;
 
 export interface TimelinePoint {
-  t: number; // с от начала повтора
+  t: number; // Seconds since the repeat started.
   ms: number;
   qid: string;
-  group: string; // исход или hit/miss слоя кэша
+  group: string; // Outcome or cache hit/miss status.
 }
 
 export function timelinePoints(rows: QueryRow[], colorBy: ColorBy): TimelinePoint[] {
@@ -75,10 +71,7 @@ export function timelinePoints(rows: QueryRow[], colorBy: ColorBy): TimelinePoin
   });
 }
 
-/**
- * Накопительная доля попаданий по ходу повтора: запросы по t_start_ms, после каждого обращения к
- * слою — hits / (hits + misses) с начала повтора. Последняя точка равна <слой>_hit_rate из summary.
- */
+/** Cumulative hits / (hits + misses), ordered by t_start_ms. The last point equals the summary layer hit rate. */
 export function cumulativeHitRate(rows: QueryRow[], layer: CacheLayer): Array<[number, number]> {
   const key = `${layer}_cache`;
   const ordered = rows

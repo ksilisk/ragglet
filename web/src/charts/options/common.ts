@@ -1,8 +1,8 @@
 import type { EChartsOption, LegendComponentOption, TooltipComponentOption, XAXisComponentOption, YAXisComponentOption } from "echarts";
 import type { ChartTheme } from "../theme";
 
-// Общий хром графиков (ragglet-32 §2): тонкие оси, приглушённые подписи, сетка — --border-soft,
-// числа — моноширинным шрифтом.
+// Shared chart styling: subtle axes and grid, muted labels and monospaced numbers.
+
 
 export function base(theme: ChartTheme): EChartsOption {
   return {
@@ -64,7 +64,7 @@ export function categoryAxis(theme: ChartTheme, data: string[], extra: Record<st
   } as XAXisComponentOption & YAXisComponentOption;
 }
 
-/** Строка подсказки: цветная метка серии, имя, значение. Имена из данных экранируются. */
+/** Tooltip row with series marker, escaped label and value. */
 export function tipRow(marker: string, name: string, value: string): string {
   return `<div style="display:flex;gap:12px;justify-content:space-between"><span>${marker}${esc(name)}</span><b style="font-weight:500">${esc(value)}</b></div>`;
 }
@@ -77,7 +77,7 @@ export function esc(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-/** Параметр подсказки ECharts в том виде, в каком его читают форматтеры. */
+/** Subset of ECharts tooltip parameters used by formatters. */
 export interface TipParam {
   seriesName?: string;
   seriesType?: string;

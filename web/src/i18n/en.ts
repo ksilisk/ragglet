@@ -1,4 +1,4 @@
-/** Английские переводы: ключ — русский текст из кода (см. i18n.tsx). */
+/** English translations keyed by Russian source text; see i18n.tsx. */
 export const en: Record<string, string> = {
   "При отказе источника": "On source failure",
   "Вернуть частичную выдачу": "Return partial results",
@@ -8,7 +8,7 @@ export const en: Record<string, string> = {
   "Частичные ответы": "Partial answers",
   "входят в ok": "included in ok",
   "входит в retrieve": "included in retrieve",
-  // шапка и настройки
+  // Header and preferences.
   "Соберите индекс, затем запустите его два сценария и сравните результаты. Начните с NFCorpus.": "Build an index, then run its two scenarios and compare the results. Start with NFCorpus.",
   "Первый запуск скачает датасет и модели с Hugging Face. SciFact rerank требует дополнительную модель.": "The first run downloads the dataset and models from Hugging Face. SciFact rerank needs an additional model.",
   "Открыть {name}": "Open {name}",
@@ -23,7 +23,7 @@ export const en: Record<string, string> = {
   "Как в системе": "System",
   "Язык": "Language",
 
-  // общие термины
+  // Shared terms.
   "В очереди": "Queued",
   "Выполняется": "Running",
   "Готово": "Done",
@@ -101,7 +101,7 @@ export const en: Record<string, string> = {
   "Таймауты": "Timeouts",
   "Стенд свободен": "Stand is idle",
 
-  // стенд, сценарии
+  // Stand and scenarios.
   "Собрать индекс": "Build index",
   "Запустить сценарий": "Run scenario",
   "Сейчас": "Now",
@@ -176,7 +176,7 @@ export const en: Record<string, string> = {
   "Что-то пошло не так": "Something went wrong",
   "Очередь · {n}": "Queue · {n}",
 
-  // индексы
+  // Indexes.
   "готова": "ready",
   "метаданные полны, status green": "metadata complete, status green",
   "оптимизируется": "optimizing",
@@ -209,7 +209,7 @@ export const en: Record<string, string> = {
   "Профилей нет.": "No profiles.",
   "Библиотека профилей — каталог {dir} на сервере.": "The profile library is the {dir} directory on the server.",
 
-  // сборки
+  // Builds.
   "Сборки {id} нет в реестре.": "Build {id} is not in the registry.",
   "Сборку уберут из очереди.": "The build will be removed from the queue.",
   "Процесс сборки будет остановлен; коллекция останется недособранной, без метаданных ragglet.": "The build process will be stopped; the collection will stay incomplete, without ragglet metadata.",
@@ -234,7 +234,7 @@ export const en: Record<string, string> = {
   "Профиль сборки": "Build profile",
   "только чтение": "read-only",
 
-  // профиль индекса
+  // Index profiles.
   "Профиля {id} нет в библиотеке.": "Profile {id} is not in the library.",
   "Собрать индекс по профилю {profile}?": "Build index from profile {profile}?",
   "Собрать · в очередь после текущей задачи": "Build · queued after the current task",
@@ -269,7 +269,7 @@ export const en: Record<string, string> = {
   "существует, {points} points": "exists, {points} points",
   "новая": "new",
 
-  // редактор сценария и библиотека
+  // Scenario editor and library.
   "+ источник": "+ source",
   "+ цель storage.backends": "+ storage.backends target",
   "Context нужен generation: выключить его можно после generation.": "Generation needs Context: turn off generation first.",
@@ -364,7 +364,7 @@ export const en: Record<string, string> = {
   "что проверяет этот сценарий": "what this scenario tests",
   "— выберите коллекцию —": "— select a collection —",
 
-  // прогоны
+  // Runs.
   "Загрузка summary…": "Loading summary…",
   "У прогона нет summary: ядро пишет его в конце успешного прогона.": "The run has no summary: the core writes it at the end of a successful run.",
   "из metrics.quality.k · уровень doc": "from metrics.quality.k · doc level",
@@ -461,7 +461,7 @@ export const en: Record<string, string> = {
   "Лог пуст.": "The log is empty.",
   "Ждём вывода задачи…": "Waiting for task output…",
 
-  // ядро: редактор, подсказки, шапка
+  // Editor, hints and header.
   "+ тег": "+ tag",
   "0 ошибок": "0 errors",
   "1 предупреждение": "1 warning",
@@ -525,7 +525,7 @@ export const en: Record<string, string> = {
   "предупреждение": "warning",
   "Каталог на сервере: {dir}": "Directory on the server: {dir}",
   "Каталог": "Directory",
-  // результаты прогона: графики (ragglet-32)
+  // Run results: charts.
   "График не загрузился: перезагрузите страницу.": "The chart failed to load: reload the page.",
   "Загрузка графика…": "Loading chart…",
   "Вид графика (временно, на время ревью)": "Chart style (temporary, for the review)",
@@ -548,7 +548,7 @@ export const en: Record<string, string> = {
   "нет в этом формате summary": "not in this summary format",
   "{ms} мс": "{ms} ms",
 
-  // результаты прогона: качество и задержки (ragglet-32)
+  // Run results: quality and latency.
   "(нужных среди первых k) / k": "(relevant in the top k) / k",
   "(нужных среди первых k) / min(k, |R|)": "(relevant in the top k) / min(k, |R|)",
   "(нужных среди первых k) / |R|": "(relevant in the top k) / |R|",
@@ -627,11 +627,11 @@ export const en: Record<string, string> = {
   "список короче k": "list shorter than k",
   "старт {t} с": "start {t} s",
 
-  // результаты прогона: задержки, старые форматы
+  // Run results: latency and legacy formats.
   "В per-query нет t_start_ms: прогон старого формата (до ragglet-19).": "Per-query rows have no t_start_ms: an older run format (before ragglet-19).",
   "Бюджет прогона — {ms} мс.": "The run budget is {ms} ms.",
 
-  // результаты прогона: запросы (ragglet-32)
+  // Run results: queries.
   "1-й рел.": "1st rel.",
   "Score retrieval и источник (vector / keyword) в per-query не сохраняются.": "Retrieval scores and the source (vector / keyword) are not saved in per-query rows.",
   "per-query у прогона нет: повтор ещё не закончился или run.save_per_query: false.": "The run has no per-query rows: no repeat has finished yet, or run.save_per_query is false.",
@@ -672,7 +672,7 @@ export const en: Record<string, string> = {
   "текст": "text",
   "{n} {queries}": "{n} {queries}",
 
-  // результаты прогона: условия (ragglet-32)
+  // Run results: conditions.
   "Preflight при постановке и то, что видно по manifest на старте прогона.": "Preflight at enqueue and what the manifest shows at the run start.",
   "commit неизвестен: сервер запущен не из git-checkout": "commit is unknown: the server does not run from a git checkout",
   "manifest нет: прогон старого формата (до ragglet-17). Ниже — то, что есть в записи реестра и snapshot.": "No manifest: an older run format (before ragglet-17). Below is what the registry record and the snapshot have.",
@@ -704,7 +704,7 @@ export const en: Record<string, string> = {
   "ядер: {n}": "{n} cores",
   "≠ прогону": "≠ run",
 
-  // сравнение прогонов (ragglet-32)
+  // Run comparison.
   "Snapshot и manifest прогонов совпадают (кроме имени, описания и тегов).": "The runs' snapshots and manifests match (except the name, description and tags).",
   "Базовый — первый прогон: отличающиеся от него значения выделены.": "The first run is the baseline: values that differ from it are highlighted.",
   "Данные (data)": "Data (data)",
@@ -747,7 +747,7 @@ export const en: Record<string, string> = {
   "скрыть стадии": "hide stages",
   "убрать": "remove",
 
-  // экспорт (ragglet-32)
+  // Export.
   "Скачать график": "Download the chart",
   "Скачать график: SVG или PNG, светлая тема": "Download the chart: SVG or PNG, light theme",
   "Скачать таблицу в CSV": "Download the table as CSV",

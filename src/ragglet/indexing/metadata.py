@@ -26,7 +26,7 @@ REQUIRED_FIELDS = (
 
 
 def chunk_point_id(chunk_id: str) -> str:
-    """id точки чанка в Qdrant: детерминированный UUID по chunk_id, одинаковый при пересборке."""
+    """Derive a deterministic Qdrant point UUID from chunk_id, stable across rebuilds."""
     return str(uuid5(NAMESPACE_URL, chunk_id))
 
 
@@ -62,8 +62,8 @@ def build_index_metadata(
 
 def extract_index_metadata(collection_metadata: dict[str, Any] | None) -> dict[str, Any] | None:
     """
-    Метаданные ragglet коллекции. Пишутся одним вызовом после последнего upsert, поэтому
-    None означает, что сборка не завершилась или индекс собран по старому контракту.
+    Collection metadata written after the final upsert. None means an incomplete build or an index
+    using an older metadata contract.
     """
     metadata = (collection_metadata or {}).get(RAGGLET_METADATA_KEY)
     if not isinstance(metadata, dict) or any(f not in metadata for f in REQUIRED_FIELDS):

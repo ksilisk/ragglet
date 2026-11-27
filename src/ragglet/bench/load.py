@@ -11,16 +11,15 @@ from ragglet.config.errors import FieldError
 class Launch(Protocol):
     async def __call__(self, i: int, planned_at: float | None = None) -> None:
         """
-        Выполнить запрос номер i. planned_at — когда он должен был стартовать по правилу
-        модели (часы anyio.current_time()); с него идут latency и бюджет запроса.
-        None — фактический старт.
+        Launch query i. Latency and timeout start at planned_at (anyio.current_time), or at the
+        actual start if None.
         """
 
 
 class LoadModel(Protocol):
     """
-    Модель нагрузки решает только, когда и в каком порядке звать launch. Строки, ошибки и
-    отмену ведёт ядро. Модель не должна глотать отмену, а случайность берёт из seed.
+    Schedule launch calls only; the core handles rows, errors and cancellation. Use seed for
+    randomness and propagate cancellation.
     """
 
     Params: ClassVar[type[BaseModel]]
@@ -31,7 +30,7 @@ class LoadModel(Protocol):
 
 
 class ClosedLoad:
-    """N пользователей: каждый шлёт следующий запрос, только получив ответ на предыдущий."""
+    """Simulate N users, each waiting for a response before sending the next query."""
 
     class Params(BaseModel):
         model_config = ConfigDict(extra="forbid")
@@ -45,7 +44,7 @@ class ClosedLoad:
         order = iter(range(n))
 
         async def worker() -> None:
-            for i in order:  # общий итератор: next() синхронный, гонки нет
+            for i in order:  # Synchronous next() makes the shared iterator safe between tasks.
                 await launch(i)
 
         async with anyio.create_task_group() as tg:

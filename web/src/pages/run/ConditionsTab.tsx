@@ -14,7 +14,7 @@ import { Segmented } from "../../ui/Segmented";
 import { Tip } from "../../ui/Tip";
 import r from "./results.module.css";
 
-/** Хэш коротко, полный — в подсказке; ревизия BeIR составная: «<data>+<qrels>». */
+/** Show a short hash with the full value in a tooltip; BEIR revisions combine data+qrels. */
 function Hash({ value }: { value: string | null }) {
   if (!value) return <span className="muted">—</span>;
   const text = value.split("+").map((part) => short(part)).join("+");
@@ -35,7 +35,7 @@ export interface ConditionsData {
   manifest: Record<string, unknown> | null;
 }
 
-/** manifest и snapshot прогона — один раз на страницу (кэш TanStack Query общий с другими вкладками). */
+/** Fetch manifest and snapshot once, sharing the TanStack Query cache across tabs. */
 export function useConditions(run: S["RunStatus"]): { data: ConditionsData | null; error: unknown } {
   const manifest = useRunInclude(run.id, "manifest", run.state !== "queued");
   const scenario = useRunInclude(run.id, "scenario");
@@ -58,10 +58,7 @@ function envLine(t: T, env: EnvFacts) {
   ].filter(Boolean).join(", ") || t("нет данных");
 }
 
-/**
- * «Условия» (ragglet-32 §8): manifest структурно — датасет, индекс со сборкой, rerank, окружение,
- * сервисы, нагрузка, предупреждения — и переключатель «JSON».
- */
+/** Structured manifest view with dataset, index, reranker, environment, services, load and warnings, plus raw JSON. */
 export function ConditionsTab({ run }: { run: S["RunStatus"] }) {
   const t = useT();
   const { data, error } = useConditions(run);
@@ -116,7 +113,7 @@ export function ConditionsTab({ run }: { run: S["RunStatus"] }) {
 function DatasetCard({ run, facts, snap }: { run: S["RunStatus"]; facts: ManifestFacts | null; snap: SnapshotFacts }) {
   const t = useT();
   const ds = splitDataset(run.dataset);
-  // у импортированных прогонов плана нет: запросов на повтор — из summary
+  // Imported runs have no plan; derive queries per repeat from the summary.
   const summary = useRunInclude(run.id, "summary", !run.plan && run.state === "completed").data?.summary;
   const queries = run.plan?.queries_per_repeat ?? num(summary?.repeats[0], "n");
   return (
@@ -278,7 +275,7 @@ function WarningsCard({ run, facts }: { run: S["RunStatus"]; facts: ManifestFact
   );
 }
 
-/** «Сравнить с предыдущим прогоном сценария»: тот же сценарий, поставлен раньше этого. */
+/** Find an earlier run of the same scenario for comparison. */
 function PreviousRunLink({ run }: { run: S["RunStatus"] }) {
   const t = useT();
   const runs = useRuns({ scenario: run.scenario, until: run.enqueued_at, limit: 2, sort: "-enqueued_at" }, false);
@@ -291,7 +288,7 @@ function PreviousRunLink({ run }: { run: S["RunStatus"] }) {
   );
 }
 
-/** Карточка «Условия» в «Обзоре» (артборд RunOverview): кратко, «Подробнее →» ведёт на вкладку. */
+/** Compact conditions card linking to the full tab. */
 export function ConditionsSummary({ run, summaryN }: { run: S["RunStatus"]; summaryN: number | null }) {
   const t = useT();
   const { data } = useConditions(run);

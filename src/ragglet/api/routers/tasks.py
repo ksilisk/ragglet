@@ -18,7 +18,7 @@ LOG_LIMIT = 65536
 
 @router.get("/tasks")
 async def list_tasks(svc: Svc) -> list[TaskItem]:
-    """Текущая задача стенда, затем очередь по порядку. Завершённые — это прогоны и сборки в реестре."""
+    """Return the active task followed by queued tasks; completed tasks live in the registry."""
     return [TaskItem.build(status) for status in await svc.jobs.queue()]
 
 
@@ -34,7 +34,7 @@ def parse_include(include: str | None, allowed: set[str]) -> set[str]:
 async def cancel(jobs: JobManager, ref: TaskRef, state: TaskState) -> None:
     try:
         known = await jobs.status(ref)
-        if known is None:  # менеджер задачу не знает: она завершилась (или до рестарта сервера)
+        if known is None:  # Unknown to the manager: already finished or predates the server restart.
             raise TaskFinished(f"{ref.kind} {ref.id} is not active ({state})")
         await jobs.cancel(ref)
     except TaskFinished as e:
@@ -42,7 +42,7 @@ async def cancel(jobs: JobManager, ref: TaskRef, state: TaskState) -> None:
 
 
 async def read_log(jobs: JobManager, ref: TaskRef, offset: int, task_dir: Path | None = None) -> LogChunkOut:
-    """Лог у менеджера; если менеджер задачу не знает (рестарт, импорт) — task.log из каталога задачи."""
+    """Read manager logs, falling back to task.log for imported or pre-restart tasks."""
     if task_dir is not None and (task_dir / TASK_LOG).is_file() and await jobs.status(ref) is None:
         chunk = await anyio.to_thread.run_sync(read_task_log, task_dir / TASK_LOG, offset, LOG_LIMIT)
     else:

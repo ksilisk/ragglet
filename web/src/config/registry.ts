@@ -1,23 +1,20 @@
 import type { ProblemIssue } from "../api/client";
 import { formatPath, parsePath, patternOf } from "./paths";
 
-/**
- * Раскладка формы: какие пути конфига где показаны. Привязка проблемы (ragglet-31 §5): поле с этим
- * путём → ближайшая группа (укорачиваем путь с конца) → секция по корню → секция по умолчанию.
- */
+/** Map config paths to form sections. Attach issues to the exact field, nearest parent group, root section, or default section. */
 export interface Registry<Section extends string = string> {
   sections: ReadonlyArray<{ id: Section; title: string }>;
-  /** Шаблон пути ("retrieval.sources[].params.ef_search") → секция. Корни секций тоже здесь. */
+  /** Map path patterns and section roots to sections. */
   anchors: Readonly<Record<string, Section>>;
-  /** Куда идут проблемы без path и с неизвестным корнем: «Датасет и индекс» (ragglet-15, решение 3). */
+  /** Route unknown or missing paths to the dataset and index section. */
   fallback: Section;
-  /** Секция шапки (name, description, tags): без точки в навигации. */
+  /** Header section (name, description, tags), without a navigation marker. */
   header?: Section;
 }
 
 export interface BoundIssue extends ProblemIssue {
   section: string;
-  /** Конкретный путь поля или группы, у которого показать проблему; null — только секция и панель. */
+  /** Field or group path for an issue; null limits it to the section and panel. */
   anchor: string | null;
 }
 
@@ -36,7 +33,7 @@ export function bindIssues(issues: readonly ProblemIssue[], registry: Registry):
   return issues.map((issue) => bindIssue(issue, registry));
 }
 
-/** Поле правили после проверки: проблема у него была про старое значение. */
+/** Edits after validation make field issues stale. */
 export function isStale(anchor: string | null, touched: ReadonlySet<string>): boolean {
   if (anchor === null) return false;
   for (const path of touched) {
@@ -56,7 +53,7 @@ export function sectionMarks(issues: readonly BoundIssue[]): Map<string, Section
   return marks;
 }
 
-/** DOM-id поля по пути: для прокрутки и фокуса из панели «Проверка». */
+/** Stable field DOM ID for focus and scrolling from the problems panel. */
 export function fieldDomId(path: string): string {
   return `f-${path.replace(/[^A-Za-z0-9_-]/g, "_")}`;
 }

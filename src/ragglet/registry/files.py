@@ -1,8 +1,7 @@
 """
-Реестр на файлах. Запись прогона — run.json в его каталоге, рядом с артефактами ядра;
-запись сборки — build.json в results/builds/<id>/. Индекс живёт в памяти и строится
-сканом. Каталог прогона без run.json (CLI до ragglet-37, старые прогоны) — импортированная
-запись: она выводится из артефактов при каждом скане и никуда не пишется.
+File registry: run.json beside run artifacts, build.json under results/builds/<id>. Scanning builds
+an in-memory index. Legacy directories without run.json are inferred from artifacts on every scan;
+no registry file is written for them.
 """
 from __future__ import annotations
 
@@ -57,23 +56,23 @@ from ragglet.registry.protocol import (
 log = logging.getLogger(__name__)
 
 RUN_FILE = "run.json"
-SNAPSHOT_FILE = "scenario.snapshot.json"  # без него каталог — не прогон
+SNAPSHOT_FILE = "scenario.snapshot.json"  # Required to recognize a run directory.
 BUILD_FILE = "build.json"
-FORMAT = 1  # версия файла записи
-DONE_MARKER = "summary.aggregate.csv"  # ядро пишет его последним: прогон завершён
+FORMAT = 1  # Record file format version.
+DONE_MARKER = "summary.aggregate.csv"  # Written last by the core; marks a completed run.
 AGGREGATE_FILE = "summary.aggregate.json"
-TASK_LOG = LOG  # вывод воркера: менеджер задач (ragglet-29) пишет его в каталог задачи
-SERVICE_FILES = frozenset({TASK, PROGRESS, RESULT})  # служебные файлы менеджера: в артефактах не показываем
+TASK_LOG = LOG  # Worker output captured by the manager in the task directory.
+SERVICE_FILES = frozenset({TASK, PROGRESS, RESULT})  # Hide manager-internal files from artifact listings.
 RUN_DIR_NAME = re.compile(r"^(?P<name>.+)_(?P<at>\d{8}T\d{6}Z)(?:-\d+)?$")
 ACTIVE = (TaskState.QUEUED, TaskState.RUNNING)
 
 _RUNS = TypeAdapter(RunRecord)
 _BUILDS = TypeAdapter(BuildRecord)
-_RUN_DERIVED = {"run_dir", "origin", "metrics"}  # в run.json не пишутся
+_RUN_DERIVED = {"run_dir", "origin", "metrics"}  # Not persisted in run.json.
 
 
 def clean_json(value: Any) -> Any:
-    """NaN и ±inf -> None: JSONResponse их не сериализует."""
+    """Replace NaN and infinities with None for JSONResponse serialization."""
     if isinstance(value, float) and not math.isfinite(value):
         return None
     if isinstance(value, dict):
@@ -88,7 +87,7 @@ def read_json(path: Path) -> Any:
 
 
 def write_json_atomic(path: Path, data: Any) -> None:
-    """Временный файл в том же каталоге и os.replace: читатель видит старый или новый файл целиком."""
+    """Atomically replace a sibling temporary file so readers see a complete old or new version."""
     tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     try:
         tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -128,11 +127,11 @@ def load_metrics(run_dir: Path) -> RunMetrics | None:
 
 def import_run(run_dir: Path) -> RunRecord | None:
     """
-    Запись из каталога без run.json. Состояние — по summary.aggregate.csv; точных времён в
-    артефактах нет, поэтому started_at и finished_at пусты, а enqueued_at — из имени каталога.
+    Infer a legacy record from artifacts. summary.aggregate.csv determines completion; exact
+    start/end times are unknown and enqueued_at comes from the directory name.
     """
     if not (run_dir / SNAPSHOT_FILE).is_file():
-        return None  # не прогон
+        return None  # Not a run directory.
     match = RUN_DIR_NAME.match(run_dir.name)
     if match is None:
         log.warning("not importing %s: name is not <name>_<YYYYMMDDTHHMMSSZ>[-N]", run_dir)
@@ -146,7 +145,7 @@ def import_run(run_dir: Path) -> RunRecord | None:
     if not isinstance(snapshot, dict):
         return None
 
-    # snapshot — dict без валидации: старые поколения текущую схему не проходят
+    # Keep snapshots as dictionaries: older formats may fail the current schema.
     dataset = snapshot.get("dataset") or {}
     revision = ((manifest or {}).get("dataset") or {}).get("revision") or dataset.get("revision")
     storage = snapshot.get("storage") or {}
@@ -156,7 +155,7 @@ def import_run(run_dir: Path) -> RunRecord | None:
         id=run_dir.name,
         run_dir=run_dir,
         name=str(snapshot.get("name") or match["name"]),
-        scenario_id=None,  # со сценарием библиотеки по имени не связываем: ссылка могла бы быть ложной
+        scenario_id=None,  # Do not infer library links from names; they may refer to different scenarios.
         scenario=snapshot,
         etag=None,
         tags=[],
@@ -176,12 +175,12 @@ def import_run(run_dir: Path) -> RunRecord | None:
 
 
 def load_run_dir(run_dir: Path) -> RunRecord | None:
-    """Запись из run.json, а если его нет или он не читается — импорт по артефактам."""
+    """Load run.json, falling back to artifact import if it is missing or unreadable."""
     path = run_dir / RUN_FILE
     if path.is_file():
         try:
             record = _read_record(path, _RUNS, run_dir=run_dir)
-        except (OSError, ValueError) as e:  # pydantic.ValidationError — тоже ValueError
+        except (OSError, ValueError) as e:  # Pydantic ValidationError also inherits ValueError.
             log.warning("%s is unreadable, importing the directory instead: %s", path, e)
         else:
             if record.state is TaskState.COMPLETED:
@@ -197,7 +196,7 @@ def subdirs(root: Path) -> set[str]:
 
 
 def reserve_dir(root: Path, base: str, taken: Callable[[str], bool]) -> Path:
-    """base, а если занят — base-2, base-3: mkdir без exist_ok атомарен и против чужих процессов."""
+    """Reserve base, base-2, base-3, etc. with atomic mkdir, safe across processes."""
     root.mkdir(parents=True, exist_ok=True)
     candidate, n = base, 2
     while True:
@@ -211,7 +210,7 @@ def reserve_dir(root: Path, base: str, taken: Callable[[str], bool]) -> Path:
 
 
 def list_artifacts(run_dir: Path) -> list[Artifact]:
-    """Файлы каталога как есть, кроме временных и служебных файлов менеджера задач."""
+    """List files except temporary files and manager internals."""
     if not run_dir.is_dir():
         return []
     out = []
@@ -225,7 +224,7 @@ def list_artifacts(run_dir: Path) -> list[Artifact]:
 
 
 def zip_artifacts(run_dir: Path, names: list[str]) -> IO[bytes]:
-    """Архив `<id>/<файл>` во временном файле; закрыть его — дело вызывающего."""
+    """Create a temporary archive with <id>/<file> paths; the caller must close it."""
     out = tempfile.TemporaryFile()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         for name in names:
@@ -235,11 +234,11 @@ def zip_artifacts(run_dir: Path, names: list[str]) -> IO[bytes]:
 
 
 def _utf8_complete(data: bytes) -> int:
-    """Длина data без последнего символа UTF-8, если он обрезан: его отдаст следующий кусок."""
+    """Return the byte length excluding any truncated trailing UTF-8 character."""
     for back in range(1, min(4, len(data)) + 1):
         byte = data[-back]
         if byte & 0b1100_0000 == 0b1000_0000:
-            continue  # байт продолжения: ищем начало символа
+            continue  # Scan continuation bytes back to the character start.
         size = 1 if byte < 0x80 else 2 if byte >> 5 == 0b110 else 3 if byte >> 4 == 0b1110 else 4
         return len(data) if size <= back else len(data) - back
     return len(data)
@@ -247,8 +246,8 @@ def _utf8_complete(data: bytes) -> int:
 
 def read_task_log(path: Path, offset: int, limit: int) -> LogChunk:
     """
-    Лог задачи из каталога, когда менеджер её не знает (после рестарта): те же правила, что у
-    менеджера — смещение в байтах, кусок не рвёт символ UTF-8, битые байты — U+FFFD.
+    Read logs for tasks unknown to the manager after restart. Offsets are bytes; preserve UTF-8
+    boundaries and replace invalid bytes with U+FFFD.
     """
     if not path.is_file():
         return LogChunk(text="", next_offset=offset, complete=True)
@@ -256,14 +255,14 @@ def read_task_log(path: Path, offset: int, limit: int) -> LogChunk:
         size = os.fstat(f.fileno()).st_size
         f.seek(offset)
         data = f.read(limit)
-    cut = _utf8_complete(data) or len(data)  # кусок из одного обломка символа отдаём как есть: иначе застрянем
+    cut = _utf8_complete(data) or len(data)  # Return a fragment-only chunk as-is to avoid getting stuck.
     next_offset = offset + cut
     return LogChunk(text=data[:cut].decode("utf-8", errors="replace"), next_offset=next_offset,
                     complete=next_offset >= size)
 
 
 class FileRegistry:
-    """Реестр прогонов и сборок на файлах (ragglet-30). Пишет только процесс сервера."""
+    """File-backed run/build registry; only the server process writes it."""
 
     def __init__(
             self,
@@ -277,12 +276,12 @@ class FileRegistry:
         self._runs: dict[str, RunRecord] = {}
         self._builds: dict[str, BuildRecord] = {}
         self._loaded = False
-        self._lock = anyio.Lock()  # записи и применение скана; update приходит конкурентно
+        self._lock = anyio.Lock()  # Protect records and scan application against concurrent updates.
 
-    # --- индекс
+    # Index
 
     def _scan_runs(self, known: dict[str, RunRecord]) -> tuple[dict[str, RunRecord | None], set[str]]:
-        """Новые каталоги, перепроверенные неполные импорты и исчезнувшие каталоги."""
+        """Find new directories, revisit incomplete imports and remove missing directories."""
         # Keep flat legacy runs and scan one additional level for named groups.
         paths: dict[str, Path] = {}
         for name in sorted(subdirs(self.artifacts_dir)):
@@ -309,7 +308,7 @@ class FileRegistry:
         for name, path in paths.items():
             record = known.get(name)
             stale = (record is not None and record.origin == "import" and record.state is TaskState.FAILED
-                     and (record.run_dir / DONE_MARKER).is_file())  # CLI-прогон с тех пор закончился
+                     and (record.run_dir / DONE_MARKER).is_file())  # The legacy run has since completed.
             if record is None or stale or record.run_dir != path:
                 changed[name] = load_run_dir(path)
         return changed, set(known) - paths.keys()
@@ -328,7 +327,7 @@ class FileRegistry:
 
     def _apply(self, changed: dict[str, RunRecord | None], removed: set[str]) -> None:
         for name in removed:
-            self._runs.pop(name, None)  # каталог удалили руками
+            self._runs.pop(name, None)  # The directory was deleted externally.
         for name, record in changed.items():
             if record is None:
                 self._runs.pop(name, None)
@@ -351,13 +350,13 @@ class FileRegistry:
         async with self._lock:
             self._apply(*await anyio.to_thread.run_sync(self._scan_runs, dict(self._runs)))
 
-    # --- запись
+    # Writes
 
     async def create_run(self, new: NewRun) -> RunRecord:
         await self._ensure_loaded()
         async with self._lock:
             now = self._now()
-            # каталог резервирует реестр: в нём живёт запись queued, ядро потом кладёт рядом артефакты
+            # Reserve the directory for the queued record; the core adds artifacts later.
             root = run_root(self.artifacts_dir, new.scenario)
             run_dir = reserve_dir(root, f"{new.name}_{now:%Y%m%dT%H%M%SZ}",
                                   lambda name: name in self._runs or (self.artifacts_dir / name).exists())
@@ -408,9 +407,8 @@ class FileRegistry:
 
     async def recover(self, jobs: JobManager) -> None:
         """
-        Аварийный путь после падения сервера: штатную остановку помечает сам менеджер. Задача,
-        которую менеджер не знает, уже не выполняется; если прогон успел записать summary, он
-        завершён, иначе — сбой.
+        Recover after a crash; the manager handles normal shutdown. Unknown tasks are no longer
+        running: a written summary marks completion, otherwise mark failure.
         """
         await self._ensure_loaded()
         now = self._now()
@@ -420,7 +418,7 @@ class FileRegistry:
             ref = TaskRef(kind, task_id)
             if await jobs.status(ref) is not None:
                 continue
-            # последний прогресс воркера, как у штатной остановки: «выполнено 635 / 3000»
+            # Preserve the worker's final progress, as during normal shutdown.
             progress = await anyio.to_thread.run_sync(_last_progress, task_dir)
             if kind is TaskKind.RUN and (task_dir / DONE_MARKER).is_file():
                 change = TaskChange(state=TaskState.COMPLETED, finished_at=now, final_progress=progress)
@@ -430,7 +428,7 @@ class FileRegistry:
             log.warning("recovering %s %s after a server restart: %s", kind, task_id, change.state)
             await self.update(ref, change)
 
-    # --- чтение
+    # Reads
 
     async def get_run(self, run_id: str) -> RunRecord | None:
         await self._ensure_loaded()
@@ -438,7 +436,7 @@ class FileRegistry:
         if record is not None:
             return record
         async with self._lock:
-            # каталог мог появиться после скана (CLI); путь — только из листинга, не из id запроса
+            # Directories may appear after scanning; resolve from listings, never request IDs.
             if run_id not in await anyio.to_thread.run_sync(subdirs, self.artifacts_dir):
                 return None
             record = await anyio.to_thread.run_sync(load_run_dir, self.artifacts_dir / run_id)
@@ -490,7 +488,10 @@ class FileRegistry:
 
 
 def _last_progress(task_dir: Path) -> ProgressInfo | None:
-    """result.json — последний вызов (сторожевой поток воркера успел его записать), progress.json — раз в секунду."""
+    """
+    result.json contains the last callback if the watchdog wrote it; progress.json is throttled to
+    once per second.
+    """
     outcome = read_outcome(task_dir)
     return (outcome.final_progress if outcome else None) or read_progress(task_dir)
 
@@ -508,7 +509,7 @@ def _restart_failure(kind: TaskKind, state: TaskState) -> TaskFailure:
 def _read_summary(run_dir: Path) -> RunSummary | None:
     path = run_dir / "summary.json"
     if not path.is_file():
-        return None  # прогон в очереди, идёт или упал до конца
+        return None  # The run is queued, running or failed before completion.
     repeats = read_json(path)
     aggregate_path = run_dir / AGGREGATE_FILE
     aggregate = read_json(aggregate_path) if aggregate_path.is_file() else {}

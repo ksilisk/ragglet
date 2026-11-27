@@ -1,1 +1,1 @@
-"""REST API стенда: единый вход по рамке ragglet-38, `ragglet serve`."""
+"""REST API for scenarios, indexes and benchmark runs."""

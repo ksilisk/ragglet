@@ -2,19 +2,12 @@ import { Document, Scalar, YAMLMap, isCollection, isMap, isScalar, isSeq, parseD
 import { msg, translate } from "../i18n/i18n";
 import { getAt, type Path, type PathSeg } from "./paths";
 
-/**
- * Модель редактора (ragglet-31 §4): источник правды — YAML-текст. Значение, которое уже есть в
- * тексте (скаляр или однострочная flow-коллекция), заменяется точечно по диапазону узла, остальной
- * текст не трогается. Структурные правки идут через документ `yaml` и полную сериализацию: комментарии
- * и незнакомые ключи сохраняются, форматирование нетронутых мест иногда нормализуется.
- *
- * Разбор — в режиме YAML 1.1, как у PyYAML на сервере: `yes` / `off` — булевы.
- */
+/** YAML text is the source of truth. Patch existing scalars and inline collections by node range; structural edits serialize the document, preserving comments and unknown keys but potentially normalizing whitespace. Parse YAML 1.1, matching PyYAML: yes/off are booleans. */
 
 export interface ParseError {
   message: string;
-  line: number | null; // с 1
-  col: number | null; // с 1
+  line: number | null; // One-based.
+  col: number | null; // One-based.
   offset: number;
 }
 
@@ -49,7 +42,7 @@ export function parseYaml(text: string): Parsed {
   return { doc, data: data as Record<string, unknown>, error: null };
 }
 
-/** Есть ли в тексте блочные списки с отступом относительно ключа: так их и пишем. */
+/** Match the document's indentation style for block lists. */
 export function detectIndentSeq(text: string): boolean {
   const match = /^( *)[^\s#-][^\n]*:[ \t]*(?:#[^\n]*)?\n( *)- /m.exec(text);
   return match ? match[2]!.length > match[1]!.length : true;
@@ -60,11 +53,11 @@ function serialize(doc: Document, original: string): string {
   return doc.toString({ lineWidth: 0, minContentWidth: 0, flowCollectionPadding: false, indentSeq: detectIndentSeq(original) });
 }
 
-/** Секции верхнего уровня в файле разделены пустой строкой — новая секция тоже. */
+/** Preserve blank-line separation between top-level sections. */
 function separateNewSections(doc: Document, original: string) {
   if (!/\n[ \t]*\n[^\s#-]/.test(original) || !isMap(doc.contents)) return;
   doc.contents.items.forEach((pair, i) => {
-    if (i === 0 || isScalar(pair.key)) return; // ключи из текста — узлы; новые, созданные setIn, — строки
+    if (i === 0 || isScalar(pair.key)) return; // Parsed keys are nodes; setIn-created keys are strings.
     const key = new Scalar(pair.key);
     key.spaceBefore = true;
     pair.key = key;
@@ -83,7 +76,7 @@ function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** Однострочный текст значения со стилем исходного узла; null — не умещается в строку. */
+/** Serialize on one line using the original node style; null if it needs multiple lines. */
 function inlineText(value: unknown, original: Node): string | null {
   let node: Node;
   if (isScalar(original)) {
@@ -102,10 +95,7 @@ function inlineText(value: unknown, original: Node): string | null {
   return out.includes("\n") ? null : out;
 }
 
-/**
- * Все собственные префиксы пути — коллекции: недостающие и null-секции («rerank:») становятся
- * словарями. Сами промежуточные узлы setIn создавать нельзя: в схеме YAML 1.1 он делает их !!omap.
- */
+/** Create missing or null parent mappings explicitly: YAML 1.1 setIn would otherwise create !!omap nodes. */
 function ensureCollections(doc: Document, path: Path) {
   for (let i = 1; i < path.length; i += 1) {
     const prefix = path.slice(0, i);
@@ -119,7 +109,7 @@ function createValueNode(doc: Document, value: unknown): unknown {
   return value !== null && typeof value === "object" ? doc.createNode(value) : value;
 }
 
-/** Записать значение по пути; undefined — удалить ключ. Возвращает новый текст. */
+/** Set a path and return the updated text; undefined removes the key. */
 export function setIn(text: string, path: Path, value: unknown): string {
   if (value === undefined) return deleteIn(text, path);
   const parsed = parseYaml(text);
@@ -140,7 +130,7 @@ export function setIn(text: string, path: Path, value: unknown): string {
   return serialize(doc, text);
 }
 
-/** Удалить ключ (сброс к умолчанию схемы); опустевшие словари-родители удаляются тоже. */
+/** Remove the key to restore its schema default, pruning empty parent mappings. */
 export function deleteIn(text: string, path: Path): string {
   const doc = mustParse(text);
   if (!doc.hasIn(path)) return text;
@@ -153,7 +143,7 @@ export function deleteIn(text: string, path: Path): string {
   return serialize(doc, text);
 }
 
-/** Добавить элемент в конец списка (список создаётся, если его нет). */
+/** Append a list item, creating the list if needed. */
 export function appendItem(text: string, path: Path, item: unknown): string {
   const doc = mustParse(text);
   const list = doc.getIn(path, true);
@@ -170,12 +160,12 @@ export function removeItem(text: string, path: Path, index: number): string {
   return deleteIn(text, [...path, index] as PathSeg[]);
 }
 
-/** Диапазон узла в тексте [начало, конец) — для подсветки проблемы во вкладке YAML. */
+/** Half-open node range for highlighting issues in the YAML editor. */
 export function rangeOf(doc: Document.Parsed, path: Path): [number, number] | null {
   for (let len = path.length; len >= 1; len -= 1) {
     const node = doc.getIn(path.slice(0, len), true) as Node | undefined;
     if (node?.range && node.range[1] > node.range[0]) return [node.range[0], node.range[1]];
-    // ключ без значения («rerank:») или путь ведёт в отсутствующий ключ: ищем пару в родителе
+    // For a missing value or key, find the pair in its parent mapping.
     const parent = len > 1 ? doc.getIn(path.slice(0, len - 1), true) : doc.contents;
     if (isMap(parent)) {
       const key = path[len - 1];

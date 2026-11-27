@@ -40,7 +40,7 @@ in the change. While the type file differs from the Git index, run
 End-to-end tests need Qdrant on port 6333, Redis on port 6379, and the embedding model:
 
 ```sh
-docker compose -f docker/docker-compose.yaml --profile qdrant up -d qdrant redis
+docker compose -f compose.yaml --profile qdrant up -d qdrant redis
 uv run pytest -m integration
 ```
 

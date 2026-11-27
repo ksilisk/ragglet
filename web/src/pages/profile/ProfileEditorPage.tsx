@@ -78,7 +78,7 @@ function ProfileEditor({ doc, meta }: { doc: S["ConfigDocument"]; meta: S["Index
     if (out?.kind === "problems") openErrorSections(out.check);
   };
 
-  // Собрать = сохранить → dry-run сборки → подтвердить «Будут пересозданы …» → 202 → страница сборки.
+  // Build flow: save, dry-run, confirm collection recreation, enqueue, open build page.
   const onBuild = () =>
     page.run("launch", async () => {
       const busy = (tasks.data ?? []).some((t) => t.state === "running");
@@ -121,13 +121,13 @@ function ProfileEditor({ doc, meta }: { doc: S["ConfigDocument"]; meta: S["Index
       return result;
     });
 
-  // «Пересобрать» / «Собрать ▾» со страницы Индексы: сразу проверка и подтверждение.
+  // Actions from the indexes page go straight to validation and confirmation.
   useEffect(() => {
     if (!autoBuild.current) return;
     autoBuild.current = false;
     setParams({}, { replace: true });
     void onBuild();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- один раз при открытии
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once when opened
   }, []);
 
   const actions = (
@@ -339,7 +339,7 @@ function IndexSection({ meta }: { meta: S["IndexProfileMeta"] }) {
   );
 }
 
-/** Тело подтверждения сборки (диалог на артборде Indexes): что будет пересоздано и кто этим пользуется. */
+/** Build confirmation: collections to recreate and their users. */
 function BuildConfirmBody({ check }: { check: S["BuildCheck"] }) {
   const t = useT();
   return (

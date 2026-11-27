@@ -1,13 +1,13 @@
 import "@testing-library/jest-dom/vitest";
 
-// CodeMirror меряет текст; в jsdom у Range нет геометрии.
+// CodeMirror measures text; jsdom Range has no geometry.
 if (typeof Range !== "undefined") {
   Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;
   Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
 }
 
-// Графики в jsdom не рисуются (нет canvas и ResizeObserver): вместо ECharts — фигура с числом серий,
-// чтобы компонентные тесты видели, что график построен из данных. Опции проверяются отдельно.
+// Stub charts with a series count because jsdom lacks canvas and ResizeObserver.
+// Chart options are tested separately.
 vi.mock("./charts/Chart", async () => {
   const { createElement } = await import("react");
   const { lightTheme } = await import("./charts/theme");
@@ -20,8 +20,8 @@ vi.mock("./charts/Chart", async () => {
   };
 });
 
-// React Router создаёт Request с AbortSignal из jsdom, а Request из Node (undici) ждёт свой: при смене
-// параметров URL (фильтры «Запросов») навигация падала бы. В тестах сигнал отмены не нужен.
+// React Router passes a jsdom AbortSignal to Node's Request, which expects its own signal type.
+// Omit the unused signal in tests to allow URL-filter navigation.
 {
   const NativeRequest = globalThis.Request;
   globalThis.Request = class extends NativeRequest {

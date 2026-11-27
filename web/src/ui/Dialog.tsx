@@ -42,7 +42,7 @@ type Confirm = (options: ConfirmOptions) => Promise<boolean>;
 
 const ConfirmContext = createContext<Confirm | null>(null);
 
-/** Диалог подтверждения как Promise: `if (await confirm({...})) …`. */
+/** Promise-based confirmation dialog. */
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const t = useT();
   const [options, setOptions] = useState<ConfirmOptions | null>(null);

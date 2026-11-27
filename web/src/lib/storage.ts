@@ -1,4 +1,4 @@
-// localStorage для удобств одного зрителя (тема, язык): бывает недоступен — тогда просто умолчание.
+// Store theme and language locally; fall back to defaults if storage is unavailable.
 export function readPref(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
@@ -11,6 +11,6 @@ export function writePref(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);
   } catch {
-    // приватный режим или запрет хранилища: настройка живёт до перезагрузки
+    // unavailable storage: preferences last until reload
   }
 }

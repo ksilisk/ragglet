@@ -22,7 +22,7 @@ from ragglet.api.problems import (
     problem_error,
 )
 
-ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")  # id — имя файла: name сценария, id профиля
+ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")  # File stem: scenario name or profile id.
 
 
 def etag_of(text: str) -> str:
@@ -35,23 +35,21 @@ class LibraryEntry:
     text: str
     updated_at: datetime
     etag: str
-    config: Any | None  # провалидированный конфиг; None — черновик
-    problem: Problem | None  # почему черновик
+    config: Any | None  # Validated config; None for drafts.
+    problem: Problem | None  # Draft validation error.
 
 
 class ConfigLibrary:
-    """
-    Каталог YAML-файлов `<id>.yaml`, id = поле `id_field` внутри. Сохраняется всё, что
-    разбирается как YAML-mapping с правильным id: невалидное по схеме — черновиком. Версия
-    файла — etag содержимого: запись поверх чужой правки — 409.
+    """Store YAML mappings as <id>.yaml, with id taken from id_field.
+    Schema-invalid configs remain drafts. Content etags prevent overwriting concurrent edits (409).
     """
 
     def __init__(self, directory: Path, model: type[BaseModel], id_field: str, kind: str, title: str):
         self.directory = directory
         self.model = model
         self.id_field = id_field
-        self.kind = kind  # "scenario" | "index profile": для сообщений
-        self.title = title  # заголовок Problem для ошибок схемы
+        self.kind = kind  # Resource name used in error messages.
+        self.title = title  # Problem title for schema errors.
         self._lock = threading.Lock()
 
     def list(self) -> list[LibraryEntry]:
@@ -80,8 +78,8 @@ class ConfigLibrary:
         return entry
 
     def write(self, entry_id: str, text: str, etag: str | None) -> tuple[LibraryEntry, bool]:
-        """Пишет файл; (запись, создан ли). etag=None — файла быть не должно."""
-        data = load_mapping(text, self.title)  # битый YAML не сохраняем
+        """Write and return (entry, created); etag=None requires the file not to exist."""
+        data = load_mapping(text, self.title)  # Reject malformed YAML.
         if data.get(self.id_field) != entry_id:
             raise problem_error(
                 422, "library.name_mismatch", self.title,
@@ -132,7 +130,7 @@ class ConfigLibrary:
             problem = e.problem
         else:
             issues: list[ProblemIssue] = []
-            if data.get(self.id_field) != entry_id:  # файл переименовали в IDE
+            if data.get(self.id_field) != entry_id:  # The file was renamed outside the application.
                 issues.append(ProblemIssue(
                     code="library.name_mismatch", severity="error", path=self.id_field,
                     message=f"{self.id_field} must be {entry_id!r}: it is the file name",

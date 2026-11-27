@@ -8,7 +8,7 @@ import { IssueList } from "../../ui/ProblemView";
 export type DryRun = { ok: true; check: S["RunCheck"] } | { ok: false; problem: Problem };
 export type Enqueue = { ok: true; accepted: S["RunAccepted"] } | { ok: false; problem: Problem };
 
-/** dry-run сценария, переданного содержимым (ragglet-28 §8): 200 — отчёт preflight, 422 — проблемы. */
+/** Dry-run scenario text: 200 returns preflight; 422 returns issues. */
 export async function dryRunScenario(scenario: string, scenarioId: string | null): Promise<DryRun> {
   try {
     const { data } = await settle<S["RunCheck"]>(api.POST("/v1/runs", { body: { scenario, scenario_id: scenarioId, dry_run: true, tags: [] } }));
@@ -19,7 +19,7 @@ export async function dryRunScenario(scenario: string, scenarioId: string | null
   }
 }
 
-/** Постановка в очередь: 202 и id прогона; preflight ещё раз на сервере. */
+/** Enqueue after server preflight; 202 returns the run ID. */
 export async function enqueueScenario(scenario: string, scenarioId: string | null): Promise<Enqueue> {
   try {
     const { data } = await settle<S["RunAccepted"]>(api.POST("/v1/runs", { body: { scenario, scenario_id: scenarioId, dry_run: false, tags: [] } }));
@@ -34,7 +34,7 @@ export function checkStep(result: DryRun): CheckStep<S["RunCheck"]> {
   return result.ok ? { kind: "ok", warnings: result.check.warnings, report: result.check } : { kind: "problems" };
 }
 
-/** Короткая строка отчёта preflight: датасет, запросы × повторы, нагрузка. */
+/** Compact preflight summary: dataset, queries, repeats and load. */
 export function planLine(check: S["RunCheck"]): string {
   const load = Object.entries(check.plan.load)
     .map(([key, value]) => (key === "type" ? String(value) : `${key} ${String(value)}`))
@@ -43,7 +43,7 @@ export function planLine(check: S["RunCheck"]): string {
   return `${fmtDataset(check.dataset.label)} · ${plan} · ${load}`;
 }
 
-/** Тело диалога «Запустить всё равно?» (ragglet-15, пример, шаг 4). */
+/** Warning confirmation dialog content. */
 export function WarningsBody({ warnings, check }: { warnings: ProblemIssue[]; check: S["RunCheck"] }): ReactNode {
   const t = useT();
   return (

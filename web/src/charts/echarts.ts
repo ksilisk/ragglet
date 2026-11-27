@@ -1,5 +1,5 @@
-// ECharts по модулям (ragglet-32 §1): только нужные графики и компоненты, отдельный ленивый чанк.
-// Canvas — на экране (тысячи точек линии времени), SVG — для экспорта.
+// Load only the required ECharts modules in a separate lazy chunk.
+// Canvas handles large timelines on screen; SVG is used for export.
 import { BarChart, CustomChart, LineChart, ScatterChart } from "echarts/charts";
 import { DataZoomComponent, GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent, TooltipComponent } from "echarts/components";
 import * as echarts from "echarts/core";

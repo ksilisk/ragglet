@@ -21,13 +21,13 @@ log = logging.getLogger("ragglet.api")
 class ProblemIssue(BaseModel):
     code: str  # "config.value_error", "index.not_green", "library.conflict"
     severity: Literal["error", "warning"]
-    path: str | None = None  # поле конфига: "retrieval.sources[1].params"
-    where: str | None = None  # место вне конфига: "qrels/test.tsv:7", "target default (nfcorpus_v1)"
+    path: str | None = None  # Config field, e.g. retrieval.sources[1].params.
+    where: str | None = None  # External location, e.g. qrels/test.tsv:7 or target default (nfcorpus_v1).
     message: str
 
 
 class Problem(BaseModel):
-    """Тело любого ответа не 2xx."""
+    """Non-2xx error response body."""
 
     title: str
     hint: str | None = None
@@ -72,7 +72,7 @@ def loc_to_path(loc: Sequence[Any]) -> str | None:
 def _pydantic_issue(err: Any, prefix: str) -> ProblemIssue:
     path = loc_to_path(err["loc"])
     cause = (err.get("ctx") or {}).get("error")
-    if isinstance(cause, FieldError):  # model-валидатор сам назвал поле
+    if isinstance(cause, FieldError):  # The model validator supplied a field path.
         path = f"{path}.{cause.path}" if path else cause.path
     message = err["msg"].removeprefix("Value error, ")
     return ProblemIssue(code=f"{prefix}.{err['type']}", severity="error", path=path, message=message)
@@ -92,7 +92,7 @@ def from_yaml(e: yaml.YAMLError, title: str) -> Problem:
 
 
 def load_mapping(text: str, title: str) -> dict[str, Any]:
-    """YAML-текст -> mapping; битый YAML или не mapping в корне — 422 config.yaml."""
+    """Parse a YAML mapping; malformed YAML or a non-mapping root raises 422 config.yaml."""
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as e:
@@ -103,7 +103,7 @@ def load_mapping(text: str, title: str) -> dict[str, Any]:
 
 
 def parse_config[M: BaseModel](text: str, model: type[M], title: str) -> M:
-    """YAML-текст -> конфиг; любая ошибка разбора и схемы — 422 Problem."""
+    """Parse and validate YAML; parsing and schema errors raise a 422 Problem."""
     data = load_mapping(text, title)
     try:
         return model.model_validate(data)

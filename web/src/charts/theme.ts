@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLang, type Lang } from "../i18n/i18n";
 
-/**
- * Цвета и шрифты графика из токенов tokens.css (ragglet-32 §2): графики перекрашиваются вместе с
- * темой UI, своих цветов у компонентов нет. lang — чтобы опция пересобиралась при смене языка:
- * форматтеры подписей берут числа и единицы по языку UI.
- */
+/** Read chart colors and fonts from UI tokens. Include language so label formatters rebuild when it changes. */
 export interface ChartTheme {
   dark: boolean;
   lang: Lang;
@@ -44,10 +40,7 @@ const VARS: Record<Exclude<keyof Palette, "series">, string> = {
 };
 export const SERIES_SLOTS = 6;
 
-/**
- * Светлая тема как в tokens.css (тест сверяет): экспорт графиков всегда в ней, на белом фоне,
- * в какой бы теме ни был открыт UI (решение 3 ревью).
- */
+/** Exports always use this light theme on white; tests check it against tokens.css. */
 export const LIGHT: Palette = {
   text: "#15181d",
   muted: "#5f6873",
@@ -79,7 +72,7 @@ export function readChartTheme(lang: Lang): ChartTheme {
   };
 }
 
-/** Тема графика; перечитывается при смене data-theme на <html>, системной темы и языка. */
+/** Refresh the chart theme when data-theme, the system theme or language changes. */
 export function useChartTheme(): ChartTheme {
   const { lang } = useLang();
   const [version, setVersion] = useState(0);
@@ -94,6 +87,6 @@ export function useChartTheme(): ChartTheme {
       media?.removeEventListener("change", bump);
     };
   }, []);
-  // version — сигнал «токены сменились»: getComputedStyle читается заново
+  // Version changes trigger a fresh getComputedStyle read.
   return useMemo(() => ({ ...readChartTheme(lang), version }), [lang, version]);
 }

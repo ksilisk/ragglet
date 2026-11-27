@@ -4,12 +4,12 @@ import { keys } from "../../api/queries";
 import { setIn } from "../../config/yamlDoc";
 import { msg } from "../../i18n/i18n";
 
-/** Библиотека конфигов (ragglet-28 §4): сценарии и профили индексов — одна логика, два набора ручек. */
+/** Shared library logic for scenarios and index profiles, using separate endpoints. */
 export type LibraryKind = "scenario" | "profile";
 
 export const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** Фразы — msg()-шаблоны целиком (по-русски вид склоняется): переводятся при выводе через t(). */
+/** Translate complete msg() templates to preserve grammatical agreement. */
 export const LIBRARY = {
   scenario: {
     idField: "name",
@@ -41,7 +41,7 @@ export function createDocument(kind: LibraryKind, yaml: string): Promise<S["Conf
     : unwrap(api.POST("/v1/index-profiles", { body: { yaml } }));
 }
 
-/** PUT с etag версии, с которой начата правка; 201 — файл создан. */
+/** PUT with the original etag; 201 indicates a new file. */
 export async function writeDocument(kind: LibraryKind, id: string, yaml: string, etag: string | null): Promise<S["ConfigDocument"]> {
   const body = { yaml, etag };
   const { data } =
@@ -61,7 +61,7 @@ export function fromRun(runId: string, name: string): Promise<S["ConfigDocument"
   return unwrap(api.POST("/v1/scenarios", { body: { from_run: runId, name } }));
 }
 
-/** Копия под новым именем: в тексте меняется одно значение name / id, комментарии на месте. */
+/** Copy under a new name by changing only name/id, preserving comments. */
 export async function duplicate(kind: LibraryKind, sourceId: string, newId: string): Promise<S["ConfigDocument"]> {
   const source = await getDocument(kind, sourceId);
   return createDocument(kind, setIn(source.yaml, [LIBRARY[kind].idField], newId));
@@ -69,10 +69,10 @@ export async function duplicate(kind: LibraryKind, sourceId: string, newId: stri
 
 export function invalidateLibrary(qc: QueryClient, kind: LibraryKind) {
   void qc.invalidateQueries({ queryKey: kind === "scenario" ? keys.scenarios : keys.profiles });
-  void qc.invalidateQueries({ queryKey: keys.indexes }); // used_by / profiles у коллекций
+  void qc.invalidateQueries({ queryKey: keys.indexes }); // Collection used_by / profiles references.
 }
 
-/** Короткий скелет: остальное приходит умолчаниями схемы. Сервер сохранит его черновиком. */
+/** Minimal draft skeleton; the schema supplies other defaults. */
 export function skeleton(kind: LibraryKind, id: string, qdrant = "http://localhost:6333"): string {
   if (kind === "scenario") {
     return `version: 1

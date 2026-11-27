@@ -1,10 +1,7 @@
 import { msg } from "../i18n/i18n";
 import type { Level, Metric } from "./summary";
 
-/**
- * Определения метрик для подсказок — сокращённо по docs/ru/metrics.md. Строки — msg(), перевод при
- * выводе через t().
- */
+/** Metric tooltip definitions from docs/en/metrics.md; translate msg() values when rendering. */
 export const METRIC_INFO: Record<Metric, { question: string; formula: string }> = {
   hit: { question: msg("Нашли ли хоть один нужный документ среди первых k."), formula: msg("1, если среди первых k есть нужный, иначе 0") },
   recall: { question: msg("Какую долю нужных документов нашли."), formula: msg("(нужных среди первых k) / |R|") },

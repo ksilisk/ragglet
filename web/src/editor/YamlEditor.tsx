@@ -10,7 +10,7 @@ import { useEffect, useRef } from "react";
 
 export type { Diagnostic };
 
-// Цвета — токены tokens.css: редактор переключается вместе с темой без пересоздания.
+// Theme tokens let the editor change theme without being recreated.
 const theme = EditorView.theme({
   "&": { fontSize: "13px", backgroundColor: "var(--surface)", color: "var(--text)" },
   ".cm-content": { fontFamily: "var(--font-mono)", padding: "8px 0", caretColor: "var(--text)" },
@@ -37,16 +37,13 @@ const highlight = HighlightStyle.define([
   { tag: [tags.labelName, tags.typeName], color: "var(--syn-bool)" },
 ]);
 
-/**
- * YAML в CodeMirror 6: правка (вкладка YAML) или только чтение (snapshot прогона). Диагностика —
- * снаружи: ошибки разбора и проблемы проверки по диапазонам узлов.
- */
+/** Editable or read-only YAML in CodeMirror 6. External diagnostics provide parse errors and validation node ranges. */
 export function YamlEditor({ value, onChange, readOnly, diagnostics, reveal, minHeight = 480, label }: {
   value: string;
   onChange?: (text: string) => void;
   readOnly?: boolean;
   diagnostics?: Diagnostic[];
-  /** Прокрутить и выделить смещение; seq — чтобы повторный запрос сработал. */
+  /** Scroll to and select an offset; seq allows repeated requests. */
   reveal?: { offset: number; seq: number } | null;
   minHeight?: number;
   label: string;
@@ -87,7 +84,7 @@ export function YamlEditor({ value, onChange, readOnly, diagnostics, reveal, min
     });
     view.current = v;
     return () => v.destroy();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- редактор создаётся один раз; текст синхронизируется ниже
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- create the editor once; synchronize text below
   }, []);
 
   useEffect(() => {

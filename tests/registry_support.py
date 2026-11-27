@@ -1,4 +1,4 @@
-"""Синтетические каталоги прогонов для тестов реестра: форматы как у ядра, без моделей и Qdrant."""
+"""Synthetic run directories in core output formats, without models or Qdrant."""
 from __future__ import annotations
 
 import json
@@ -15,9 +15,9 @@ from ragglet.bench.summarize import aggregate_over_repeats, summarize_repeat
 from ragglet.config.scenario import ScenarioConfig
 
 RUN_ID = "demo_run_20261024T180917Z"
-BUILT_AT = "2026-10-20T12:00:00Z"  # как в api_support.index_meta()
+BUILT_AT = "2026-10-20T12:00:00Z"  # Matches api_support.index_meta().
 QIDS = ("q001", "q003", "q007")
-TRUTH = {  # из tests/fixtures/datasets/demo/qrels/test.tsv
+TRUTH = {  # From tests/fixtures/datasets/demo/qrels/test.tsv.
     "q001": "rag_overview_definition_and_pipeline",
     "q003": "rag_retrieval_vs_generation_failure_modes",
     "q007": "retrieval_recall_at_k_mrr_ndcg_explained",
@@ -25,7 +25,7 @@ TRUTH = {  # из tests/fixtures/datasets/demo/qrels/test.tsv
 TEXT = {
     "q001": "What is Retrieval-Augmented Generation (RAG) and what are the main stages of its pipeline?",
     "q003": "What are common failure modes in RAG systems?",
-    "q007": "[demo] recall, mrr and ndcg explained",  # начинается со скобки: CSV-разбор не должен его трогать
+    "q007": "[demo] recall, mrr and ndcg explained",  # Leading bracket must remain text during CSV parsing.
 }
 
 
@@ -47,10 +47,7 @@ def demo_scenario(name: str = "demo_run", **overrides) -> ScenarioConfig:
 
 
 def _rows(qids: Sequence[str], repeat: int) -> list[dict]:
-    """
-    Первый запрос: релевантный документ на 1-м месте двумя чанками подряд. Второй: на 2-м.
-    Третий: таймаут на реранке — выдачи нет, у незавершённых стадий NaN.
-    """
+    """Cover duplicate chunks, a rank-2 hit, and a rerank timeout with missing stage timings."""
     nan = math.nan
     a, b, c = qids
     ta, tb, tc = TRUTH["q001"], TRUTH["q003"], TRUTH["q007"]
@@ -109,7 +106,7 @@ def make_run_dir(
         qids: Sequence[str] = QIDS,
         cfg: ScenarioConfig | None = None,
 ) -> Path:
-    """Каталог прогона текущего формата, как его пишет run_scenario; complete=False — упал до summary."""
+    """Current run format; complete=False simulates failure before the summary is written."""
     cfg = cfg or demo_scenario(run={"repeats": repeats, "shuffle": False})
     run_dir = root / run_id
     run_dir.mkdir(parents=True)
@@ -145,7 +142,7 @@ def make_run_dir(
 
 
 def make_feb_run_dir(root: Path, run_id: str = "baseline_qdrant_20260221T135048Z") -> Path:
-    """Февральское поколение: только CSV, recall@k вместо doc_*, без outcome, final_doc_ids и manifest."""
+    """Legacy CSV-only format: recall@k rather than doc_*, with no outcome, final_doc_ids, or manifest."""
     run_dir = root / run_id
     run_dir.mkdir(parents=True)
     snapshot = {

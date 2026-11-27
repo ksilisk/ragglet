@@ -28,9 +28,8 @@ class _Task:
 
 class InMemoryJobManager:
     """
-    Заглушка менеджера задач до ragglet-29: ничего не выполняет. submit ставит задачу в
-    очередь, а переходы делают start / report / finish — их зовут тесты, и они обновляют
-    реестр так же, как будет обновлять настоящий менеджер.
+    In-memory test manager with no execution. submit enqueues tasks; start/report/finish drive
+    transitions and update the registry like the process manager.
     """
 
     def __init__(self, registry: Registry, now: Callable[[], datetime] = lambda: datetime.now(UTC)):
@@ -56,7 +55,7 @@ class InMemoryJobManager:
         if task.status.state is TaskState.QUEUED:
             await self.finish(ref, TaskState.CANCELLED)
         else:
-            task.cancel_requested = True  # настоящий менеджер прерывает процесс
+            task.cancel_requested = True  # The process manager interrupts the worker here.
         return self._view(ref)
 
     async def log(self, ref: TaskRef, offset: int = 0, limit: int = 65536) -> LogChunk:
@@ -72,7 +71,7 @@ class InMemoryJobManager:
         queued = [t for t in self._tasks.values() if t.status.state is TaskState.QUEUED]
         return [self._view(t.spec.ref) for t in (*running, *queued)]
 
-    # --- переходы, которые в 29 делает воркер
+    # Transitions driven by the worker in the process manager.
 
     async def start(self, ref: TaskRef) -> None:
         task = self._tasks[ref]

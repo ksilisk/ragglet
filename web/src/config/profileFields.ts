@@ -4,7 +4,7 @@ import type { Registry } from "./registry";
 export type ProfileSection = "general" | "dataset" | "chunking" | "embedding" | "storage" | "index";
 
 export const PROFILE_SECTIONS: ReadonlyArray<{ id: ProfileSection; title: string }> = [
-  // title — msg(): переводится при выводе (SectionNav)
+  // SectionNav translates msg() titles when rendering.
   { id: "dataset", title: msg("Датасет") },
   { id: "chunking", title: msg("Чанкинг") },
   { id: "embedding", title: msg("Эмбеддинг") },

@@ -4,11 +4,7 @@ import { slotColor, slotDash, slotSymbol } from "../palette";
 import type { ChartTheme } from "../theme";
 import { asParams, base, categoryAxis, legend, tipRow, tipTitle, tooltip, valueAxis } from "./common";
 
-/**
- * Качество по k: серия — метрика («Обзор», «Качество») или прогон («Сравнение»), x — k категориями,
- * шкала 0–1, усы — ± std по повторам. Линии или столбики — решается после просмотра (решение 5
- * ревью), поэтому построитель умеет оба вида.
- */
+/** Quality by k, grouped by metric or run, on a 0-1 scale with repeat standard deviation. Supports lines and bars. */
 export type QualityMode = "lines" | "bars";
 
 export interface QualityPoint {
@@ -62,7 +58,7 @@ export function qualityByKOption(d: QualityByKData, theme: ChartTheme): EChartsO
         },
   );
 
-  // усы: отдельная custom-серия с тем же именем — легенда скрывает их вместе с метрикой
+  // Use the same series name so legend toggles also hide error bars.
   const whiskers: CustomSeriesOption[] = d.series.map((s, i) => ({
     type: "custom",
     name: s.name,

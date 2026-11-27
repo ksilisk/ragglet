@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from ragglet.config.scenario import ScenarioConfig
     from ragglet.indexing.build_index import BuildResult
 
-# проверки по одной: две первые проверки одного hf-датасета не качают его одновременно
+# Serialize checks so concurrent requests do not download the same HF dataset twice.
 _checks = threading.Lock()
 
 
@@ -23,17 +23,16 @@ def _serial[T](fn: Callable[[], T]) -> T:
 
 
 async def check_run(cfg: ScenarioConfig) -> RunResult:
+    """Run dry-run preflight in a worker thread with its own event loop.
+    Dataset reads, hashing and HF downloads must not block the server loop.
     """
-    run_scenario(dry_run=True) в потоке со своим event loop: preflight синхронно читает и
-    хэширует датасет, а для hf ещё и скачивает его — в loop сервера это остановило бы все запросы.
-    """
-    from ragglet.bench.run_scenario import run_scenario  # тянет torch: только при первой проверке
+    from ragglet.bench.run_scenario import run_scenario  # Import torch only on the first check.
 
     return await anyio.to_thread.run_sync(_serial, partial(anyio.run, partial(run_scenario, cfg, dry_run=True)))
 
 
 async def check_build(cfg: IndexProfileConfig) -> BuildResult:
-    """build_index(dry_run=True): синхронный и блокирующий, поэтому тоже в потоке."""
+    """Run blocking build_index(dry_run=True) in a worker thread."""
     from ragglet.indexing.build_index import build_index
 
     return await anyio.to_thread.run_sync(_serial, partial(build_index, cfg, dry_run=True))

@@ -5,7 +5,7 @@ import { json, mockApi, renderRoutes } from "../../test/render";
 import RunsPage from "../runs/RunsPage";
 import ComparePage from "./ComparePage";
 
-// Ответ сравнения — настоящий: два прогона nfcorpus_hf (разная concurrency) и s0_baseline_rag на demo.
+// Real comparison response: two nfcorpus_hf runs with different concurrency and one demo baseline.
 const [A, B, C] = compare.runs.map((run) => run.id) as [string, string, string];
 const routes = [
   { path: "/compare", Component: ComparePage },
@@ -36,14 +36,14 @@ describe("сравнение прогонов", () => {
     serve();
     renderRoutes(routes, `/compare?ids=${A},${B},${C}`);
     expect(await screen.findByText("Датасеты разные — качество несравнимо.")).toBeInTheDocument();
-    expect(screen.getByText("Окружение разное — задержки несравнимы.")).toBeInTheDocument(); // у s0 нет секции env
+    expect(screen.getByText("Окружение разное — задержки несравнимы.")).toBeInTheDocument(); // The legacy baseline has no env section.
 
     const metrics = screen.getByRole("table", { name: "Метрики бок о бок" });
     const p50 = within(metrics).getByText("total p50").closest("tr")!;
-    expect(p50).toHaveTextContent("+77"); // 75 → 152 мс у второго прогона nfcorpus
-    expect(within(metrics).queryByText("emb hit rate")).not.toBeInTheDocument(); // одни нули — строки нет
+    expect(p50).toHaveTextContent("+77"); // The second nfcorpus run increases latency from 75 to 152 ms.
+    expect(within(metrics).queryByText("emb hit rate")).not.toBeInTheDocument(); // Omit all-zero rows.
 
-    expect(screen.getByLabelText("Качество по k по прогонам")).toHaveAttribute("data-series", "6"); // 3 прогона + усы
+    expect(screen.getByLabelText("Качество по k по прогонам")).toHaveAttribute("data-series", "6"); // Three runs plus error bars.
     expect(screen.getByLabelText("Задержки по стадиям по прогонам")).toHaveAttribute("data-series", "3"); // embed, retrieve, total
 
     const diffs = screen.getByRole("table", { name: "Различия" });

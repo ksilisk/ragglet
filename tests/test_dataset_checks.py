@@ -33,7 +33,7 @@ def test_demo_dataset_is_clean():
 
 
 def test_demo_hashes_are_pinned():
-    # меняется только при осознанной смене канонизации или правке demo
+    # Change only when intentionally updating canonicalization or demo data.
     ds = parse_dataset(DEMO, ["test"])
     assert ds.corpus_sha256 == "893aa67b4bb4c811afb0afc144ac6fc0b081ae724a39c3f6899b789225c71477"
     assert eval_sha256(eval_items(ds, "test", 0)) == (
@@ -47,8 +47,8 @@ def test_all_violations_reported_with_location(tmp_path):
         corpus=(
             '{"_id":"d1","text":"alpha"}\n'
             '{"_id":"d1","text":"duplicate"}\n'  # 2
-            '{"_id":"d2","title":"","text":"   "}\n'  # 3: пустой, на него есть ссылка
-            '{"_id":"d3","text":""}\n'  # 4: пустой, без ссылок
+            '{"_id":"d2","title":"","text":"   "}\n'  # 3: empty, referenced
+            '{"_id":"d3","text":""}\n'  # 4: empty, unreferenced
             "not json\n"  # 5
             '{"title":"no id"}\n'  # 6
         ),
@@ -61,16 +61,16 @@ def test_all_violations_reported_with_location(tmp_path):
             "test": (
                 "query-id\tcorpus-id\tscore\n"
                 "q1\td1\t1\n"
-                "q1\td1\t2\n"  # 3: повтор пары
-                "q1\td9\t1\n"  # 4: нет документа
-                "q1\td8\t0\n"  # 5: нет документа, но нерелевантен
-                "q2\td2\t1\n"  # 6: пустой документ
-                "q7\td1\t1\n"  # 7: нет запроса
-                "q7\td1\t1\n"  # 8: тот же неизвестный запрос (+ повтор пары)
-                "q1 d1\n"  # 9: две колонки
-                "q1\td1\tbad\n"  # 10: нечисловой score
+                "q1\td1\t2\n"  # 3: duplicate pair
+                "q1\td9\t1\n"  # 4: missing document
+                "q1\td8\t0\n"  # 5: missing but irrelevant document
+                "q2\td2\t1\n"  # 6: empty document
+                "q7\td1\t1\n"  # 7: missing query
+                "q7\td1\t1\n"  # 8: same unknown query and duplicate pair
+                "q1 d1\n"  # 9: two columns
+                "q1\td1\tbad\n"  # 10: nonnumeric score
             ),
-            "dev": "q1\td1\t0\n",  # нет релевантных
+            "dev": "q1\td1\t0\n",  # No relevant documents.
         },
     )
 
@@ -158,9 +158,9 @@ def _corpus_sha(root: Path, corpus: str, gz: bool = False) -> str:
 def test_corpus_hash_depends_on_content_and_order_only(tmp_path):
     base = _corpus_sha(tmp_path / "a", '{"_id":"d1","title":"T","text":"x"}\n{"_id":"d2","text":"y"}\n')
     same = [
-        # порядок ключей, пробелы, лишние поля, пустые строки
+        # Key order, whitespace, extra fields, and blank lines.
         '{"text": "x", "_id": "d1", "title": "T", "metadata": {"url": "u"}}\n\n{"_id": "d2", "text": "y"}\n',
-        # явный пустой title == отсутствующий
+        # An empty title equals a missing title.
         '{"_id":"d1","title":"T","text":"x"}\n{"_id":"d2","title":"","text":"y"}\n',
     ]
     for i, corpus in enumerate(same):
@@ -168,9 +168,9 @@ def test_corpus_hash_depends_on_content_and_order_only(tmp_path):
     assert _corpus_sha(tmp_path / "gz", '{"_id":"d1","title":"T","text":"x"}\n{"_id":"d2","text":"y"}\n', gz=True) == base
 
     changed = [
-        '{"_id":"d1","title":"T","text":"x!"}\n{"_id":"d2","text":"y"}\n',  # текст
-        '{"_id":"d2","text":"y"}\n{"_id":"d1","title":"T","text":"x"}\n',  # порядок
-        '{"_id":"d1","title":"T","text":"x"}\n',  # удалён документ
+        '{"_id":"d1","title":"T","text":"x!"}\n{"_id":"d2","text":"y"}\n',  # Changed text.
+        '{"_id":"d2","text":"y"}\n{"_id":"d1","title":"T","text":"x"}\n',  # Reordered documents.
+        '{"_id":"d1","title":"T","text":"x"}\n',  # Deleted document.
     ]
     for i, corpus in enumerate(changed):
         assert _corpus_sha(tmp_path / f"changed{i}", corpus) != base
@@ -189,6 +189,6 @@ def test_eval_hash_depends_on_split_limit_and_grades(tmp_path):
     )
     ds = parse_dataset(root, None)
     base = eval_sha256(eval_items(ds, "test", 0))
-    assert eval_sha256(eval_items(ds, "shuffled", 0)) == base  # порядок строк qrels не важен
+    assert eval_sha256(eval_items(ds, "shuffled", 0)) == base  # Qrels row order does not affect the hash.
     assert eval_sha256(eval_items(ds, "graded", 0)) != base
     assert eval_sha256(eval_items(ds, "test", 1)) != base

@@ -7,17 +7,14 @@ import type { ChartTheme } from "../theme";
 import { asParams, base, esc, legend, tooltip, valueAxis } from "./common";
 import { axisMs } from "./stageBar";
 
-/**
- * Линия времени повтора (ragglet-32 §6): точка — запрос, x — старт от начала повтора, y — общая
- * задержка, цвет и форма — исход или отметка кэша. Видны прогрев, кэш и где копятся таймауты.
- */
+/** Query timeline: start time versus total latency, with outcome or cache status encoded by color and shape. */
 export interface TimelineData {
   points: TimelinePoint[];
-  groups: string[]; // порядок легенды: ok, timeout, error или hit, miss, none
+  groups: string[]; // Legend order: ok, timeout, error; or hit, miss, none.
   budgetMs: number | null;
 }
 
-/** Отметки кэша — тем же правилом, что исходы: попадание — как ok, промах — как таймаут. */
+/** Cache markers reuse outcome styles: hit as ok, miss as timeout. */
 function groupStyle(theme: ChartTheme, group: string) {
   if (group === "hit") return { color: theme.series[0]!, symbol: "circle" };
   if (group === "miss") return { color: theme.warning, symbol: "triangle" };
@@ -39,7 +36,7 @@ export function timelineOption(d: TimelineData, theme: ChartTheme): EChartsOptio
       emphasis: { focus: "series" },
     };
   });
-  // как у CDF: бюджет — линия, только если запросы к нему подходят
+  // As in the CDF, show the budget only near observed latencies.
   const slowest = Math.max(0, ...d.points.map((p) => p.ms));
   if (d.budgetMs !== null && slowest >= d.budgetMs * 0.5 && series[0]) {
     series[0].markLine = {

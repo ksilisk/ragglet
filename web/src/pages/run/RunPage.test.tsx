@@ -83,10 +83,10 @@ describe("страница прогона", () => {
   it("готово: «Обзор» — плитки, графики и таблица повторов", async () => {
     serve([light]);
     renderRoutes(routes, `/runs/${ID}`);
-    expect(await screen.findByText("0,865", { selector: "span" })).toBeInTheDocument(); // плитка nDCG@10
+    expect(await screen.findByText("0,865", { selector: "span" })).toBeInTheDocument(); // nDCG@10 card.
     expect(screen.getByRole("table", { name: "Повторы" }).querySelectorAll("tbody tr")).toHaveLength(5);
-    expect(screen.getByText("выключен")).toBeInTheDocument(); // кэш выключен в snapshot
-    // графики «Обзора»: полоса стадий (embed, retrieve, total) и качество по k (4 метрики + усы)
+    expect(screen.getByText("выключен")).toBeInTheDocument(); // Cache is disabled in the snapshot.
+    // Overview stage bars and quality curves, including error bars.
     expect(await screen.findByLabelText("Задержки по стадиям, p50")).toHaveAttribute("data-series", "3");
     expect(screen.getByLabelText("Качество по k, уровень doc")).toHaveAttribute("data-series", "8");
     expect(screen.getByRole("table", { name: "Перцентили по стадиям" })).toBeInTheDocument();
@@ -108,7 +108,7 @@ describe("страница прогона", () => {
   it("по-английски: подписи, вкладки и числа в en", async () => {
     serve([light]);
     renderRoutes(routes, `/runs/${ID}`, "en");
-    expect(await screen.findByText("0.865", { selector: "span" })).toBeInTheDocument(); // плитка nDCG@10, en-US
+    expect(await screen.findByText("0.865", { selector: "span" })).toBeInTheDocument(); // nDCG@10 card in en-US.
     expect(screen.getByText("Done")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Overview" })).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Repeats" }).querySelectorAll("tbody tr")).toHaveLength(5);

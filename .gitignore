@@ -10,10 +10,13 @@ results/
 /tests/test_article_analyzer.py
 
 .DS_Store
-# настройки ragglet serve (RAGGLET_*)
+# Server settings (RAGGLET_*).
 .env
 
-# веб-интерфейс (web/): зависимости; dist/ покрыт правилом выше
+# UI dependencies; dist/ is covered above.
 node_modules/
 pr4/
 local/
+
+/docker/cluster/
+/docker/fanout/

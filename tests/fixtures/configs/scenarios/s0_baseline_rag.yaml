@@ -1,5 +1,4 @@
-# S0 — Baseline RAG / retrieval baseline.
-# Текущая схема поддерживает retrieval benchmark, без полноценной generation stage.
+# Test fixture: retrieval baseline without generation.
 
 version: 1
 name: "s0_baseline_rag"

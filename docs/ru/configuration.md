@@ -100,8 +100,6 @@ Min-max нормализует каждый локальный список; п�
 через `params.backend_ref`; режим хранения сам не задаёт стратегию поиска.
 
 Нативный кластер Qdrant остаётся одним endpoint для Ragglet (`single`).
-Разница показана в примерах [cluster](../../docker/cluster/README.md)
-и [fanout](../../docker/fanout/README.md).
 
 ## Отказы и таймауты
 

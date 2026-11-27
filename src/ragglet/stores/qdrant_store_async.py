@@ -23,10 +23,10 @@ class Candidate:
 @dataclass(frozen=True)
 class CollectionInfo:
     metadata: dict[str, Any] | None
-    params: dict[str, Any] | None  # фактические параметры коллекции; None — не один безымянный вектор
-    status: str  # green | yellow (оптимизация идёт) | grey (ждёт запуска) | red
+    params: dict[str, Any] | None  # Collection parameters; None unless it has one unnamed vector.
+    status: str  # green | yellow (optimizing) | grey (pending) | red.
     points: int | None
-    indexed_vectors: int | None  # 0 — HNSW не построен, поиск полным перебором
+    indexed_vectors: int | None  # 0 means no HNSW index; search scans all vectors.
     segments: int
 
 
@@ -71,7 +71,9 @@ class AsyncQdrantStore:
         await self.client.close()
 
     async def collection_info(self) -> CollectionInfo | None:
-        """None — коллекции нет; ServiceUnavailable — Qdrant не ответил."""
+        """
+        Return None for a missing collection; raise ServiceUnavailable if Qdrant does not respond.
+        """
         if not await _reachable(self.endpoint, self.client.collection_exists(self.collection)):
             return None
         return await _reachable(self.endpoint, _collection_info(self.client, self.collection))
@@ -91,7 +93,10 @@ class AsyncQdrantStore:
         }
 
     async def payloads(self, chunk_ids: list[str]) -> dict[str, dict[str, Any]]:
-        """payload чанков по chunk_id, без векторов; ServiceUnavailable — Qdrant не ответил."""
+        """
+        Fetch chunk payloads by chunk_id without vectors; raise ServiceUnavailable if Qdrant does
+        not respond.
+        """
         points = await _reachable(self.endpoint, self.client.retrieve(
             self.collection, ids=[chunk_point_id(c) for c in chunk_ids], with_payload=True, with_vectors=False,
         ))
@@ -113,11 +118,11 @@ class AsyncQdrantStore:
 @dataclass(frozen=True)
 class ServerCollections:
     version: str
-    collections: dict[str, CollectionInfo]  # имя -> состояние
+    collections: dict[str, CollectionInfo]  # Collection name to state.
 
 
 async def list_collections(endpoint: str) -> ServerCollections:
-    """Все коллекции сервера одним клиентом; ServiceUnavailable — Qdrant не ответил."""
+    """List all collections with one client; raise ServiceUnavailable if Qdrant does not respond."""
     client = AsyncQdrantClient(url=endpoint)
     try:
         server = await _reachable(endpoint, client.info())
@@ -132,7 +137,7 @@ async def _collection_info(client: AsyncQdrantClient, name: str) -> CollectionIn
     info = await client.get_collection(name)
     vectors = info.config.params.vectors
     params = None
-    if isinstance(vectors, qm.VectorParams):  # иначе коллекция не ragglet: именованные векторы
+    if isinstance(vectors, qm.VectorParams):  # Named vectors do not match the Ragglet collection contract.
         hnsw = info.config.hnsw_config
         params = {
             "vector_size": vectors.size,
@@ -150,7 +155,7 @@ async def _collection_info(client: AsyncQdrantClient, name: str) -> CollectionIn
 
 
 async def _reachable[T](endpoint: str, call: Awaitable[T]) -> T:
-    # клиент Qdrant заворачивает ошибки транспорта в ResponseHandlingException
+    # Qdrant wraps transport errors in ResponseHandlingException.
     try:
         return await call
     except (ResponseHandlingException, httpx.TransportError) as e:

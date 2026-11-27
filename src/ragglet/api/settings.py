@@ -8,25 +8,24 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class ServerSettings(BaseSettings):
-    """
-    Настройки `ragglet serve`: переменные RAGGLET_* и .env в рабочем каталоге. Относительные
-    пути — от рабочего каталога сервера, умолчания работают из корня репозитория.
+    """Server settings from RAGGLET_* variables or .env.
+    Paths are relative to the server's working directory; defaults assume the repository root.
     """
 
     model_config = SettingsConfigDict(env_prefix="RAGGLET_", env_file=".env", extra="ignore")
 
-    host: str = "127.0.0.1"  # авторизации нет: наружу — только явно
+    host: str = "127.0.0.1"  # No authentication: external binding must be explicit.
     port: int = 8000
     qdrant_endpoints: Annotated[list[str], NoDecode] = ["http://localhost:6333"]
     redis_url: str | None = "redis://localhost:6379/0"
     scenarios_dir: Path = Path("configs/scenarios")
     index_profiles_dir: Path = Path("configs/indexes")
     artifacts_dir: Path = Path("results")
-    builds_dir: Path = Path("results/builds")  # каталоги сборок: <builds_dir>/<id>/
+    builds_dir: Path = Path("results/builds")  # Build directories: <builds_dir>/<id>/.
     dataset_roots: Annotated[list[Path], NoDecode] = [Path("datasets")]
-    ui_dir: Path | None = None  # собранный UI (ragglet-31); None — UI не раздаётся
+    ui_dir: Path | None = None  # Built UI directory; None disables static UI serving.
     probe_timeout_s: float = 2.0
-    cancel_grace_s: float = 10.0  # отмена задачи и остановка сервера: SIGTERM, через столько — SIGKILL
+    cancel_grace_s: float = 10.0  # Seconds between SIGTERM and SIGKILL on cancellation or shutdown.
 
     @field_validator("qdrant_endpoints", "dataset_roots", mode="before")
     @classmethod

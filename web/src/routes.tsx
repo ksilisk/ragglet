@@ -2,7 +2,7 @@ import { createBrowserRouter } from "react-router";
 import { NotFound, RouteError } from "./pages/misc/NotFound";
 import { AppShell } from "./shell/AppShell";
 
-/** Страницы грузятся лениво: CodeMirror и редактор не попадают в первый бандл. */
+/** Lazy-load pages so CodeMirror and editor code stay out of the initial bundle. */
 export const router = createBrowserRouter([
   {
     element: <AppShell />,

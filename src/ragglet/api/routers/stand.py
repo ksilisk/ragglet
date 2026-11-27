@@ -18,11 +18,11 @@ DEFAULT_KEY_ENV = "OPENAI_API_KEY"
 
 
 async def _compute(svc: Services) -> dict[str, Any]:
-    # импорт torch — секунды: один раз на процесс сервера, в потоке
+    # Import torch once per server process, off the event loop.
     if svc.compute is None:
         try:
             svc.compute = await anyio.to_thread.run_sync(predicted_compute)
-        except Exception as e:  # стенд отвечает и без torch
+        except Exception as e:  # The stand endpoint must also work without torch.
             return {"error": f"{type(e).__name__}: {e}"}
     return svc.compute
 
@@ -35,7 +35,7 @@ def _key_env_names(svc: Services) -> list[str]:
 
 @router.get("/stand")
 async def stand(svc: Svc) -> StandStatus:
-    """Сервисы, вычисления, код и очередь — живьём; недоступный сервис не роняет ответ."""
+    """Report live services, compute, code and queue state; tolerate unavailable services."""
     settings = svc.settings
     timeout = settings.probe_timeout_s
     qdrant: list[ServiceStatus] = []
@@ -53,7 +53,7 @@ async def stand(svc: Svc) -> StandStatus:
     async def probe_compute() -> None:
         compute.update(await _compute(svc))
 
-    async with anyio.create_task_group() as tg:  # параллельно: каждый со своим таймаутом
+    async with anyio.create_task_group() as tg:  # Probe concurrently with independent timeouts.
         for probe in (probe_qdrant, probe_redis, probe_compute):
             tg.start_soon(probe)
     names = await anyio.to_thread.run_sync(_key_env_names, svc)

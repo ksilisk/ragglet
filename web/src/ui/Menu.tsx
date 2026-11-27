@@ -10,7 +10,7 @@ export interface MenuItem {
   disabled?: boolean;
 }
 
-/** Меню «⋯» и «Новый ▾»: Radix даёт фокус и клавиатуру, вид — из артбордов. */
+/** Dropdown menu with Radix focus and keyboard handling. */
 export function Menu({ trigger, items, align = "end" }: { trigger: ReactNode; items: Array<MenuItem | null | false>; align?: "start" | "end" }) {
   return (
     <DropdownMenu.Root modal={false}>

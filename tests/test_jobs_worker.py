@@ -1,4 +1,4 @@
-"""Воркер задачи: файлы, троттлинг прогресса, итоги, отмена, сирота. Ядро заменено фиктивным."""
+"""Worker files, progress throttling, outcomes, cancellation, and orphan handling with a fake core."""
 from __future__ import annotations
 
 import os
@@ -50,7 +50,7 @@ def restore_signals():
         signal.signal(sig, handler)
 
 
-# --- троттлинг
+# Throttling
 
 
 class Clock:
@@ -67,20 +67,20 @@ def test_progress_writes_first_last_and_once_a_second(tmp_path, monkeypatch):
     clock = Clock()
     progress = worker.ThrottledProgress(tmp_path / files.PROGRESS, clock=clock)
 
-    for i in range(1000):  # 1000 запросов за 0,5 с
+    for i in range(1000):  # 1000 queries in 0.5 seconds.
         clock.t = i * 0.0005
         progress("queries", i + 1, 2000)
     assert written == [(1, 2000)]
 
-    for done in (1001, 1002, 1003):  # раз в секунду — каждый
+    for done in (1001, 1002, 1003):  # Persist every call at one-second intervals.
         clock.t += 1.0
         progress("queries", done, 2000)
     clock.t += 0.1
-    progress("queries", 2000, 2000)  # done == total — всегда
+    progress("queries", 2000, 2000)  # Always persist done == total.
     assert written == [(1, 2000), (1001, 2000), (1002, 2000), (1003, 2000), (2000, 2000)]
 
     clock.t += 0.1
-    progress("corpus", 1, 5)  # новая стадия — сразу и с новым first_at
+    progress("corpus", 1, 5)  # New stages persist immediately with a new first_at.
     assert written[-1] == (1, 5)
     assert progress.last.first_at == progress.last.updated_at
 
@@ -101,11 +101,11 @@ def test_progress_last_is_the_last_call_not_the_last_write(tmp_path):
 
 def test_progress_never_raises(tmp_path):
     progress = worker.ThrottledProgress(tmp_path / "missing" / files.PROGRESS)
-    progress("queries", 1, 2)  # каталога нет: OSError проглатывается
+    progress("queries", 1, 2)  # Missing directory: ignore OSError.
     assert progress.last.done == 1
 
 
-# --- файлы задачи
+# Task files
 
 
 def test_task_and_outcome_round_trip(tmp_path):
@@ -114,10 +114,10 @@ def test_task_and_outcome_round_trip(tmp_path):
     assert spec.ref == TaskRef(TaskKind.BUILD, "t_20261125T101540Z")
     assert spec.run_dir == task_dir
     assert files.read_outcome(task_dir) is None
-    assert not list(task_dir.glob(".*"))  # временных файлов атомарной записи не осталось
+    assert not list(task_dir.glob(".*"))  # No temporary files left after atomic writes.
 
 
-# --- процесс воркера
+# Worker process
 
 
 def test_completed_task_writes_result_progress_and_log(tmp_path):
@@ -161,7 +161,7 @@ def test_validation_error_keeps_issues(tmp_path):
         ("config.value_error", Severity.ERROR, "metrics.quality.k"),
         ("index.not_green", Severity.WARNING, None),
     ]
-    assert "config.value_error" in log_of(task_dir)  # таблица проблем
+    assert "config.value_error" in log_of(task_dir)  # Issue table.
 
 
 def test_long_message_is_clipped():
@@ -195,7 +195,7 @@ def test_signal_cancels_with_final_progress(tmp_path, sleep, sig):
 
 def test_orphan_cancels_itself(tmp_path):
     task_dir = make_task(tmp_path, [["sleep", 60]])
-    # промежуточный процесс запускает воркер и через секунду выходит: воркер становится сиротой
+    # An intermediate parent starts the worker, then exits to orphan it.
     spawner = "import subprocess, sys, time; subprocess.Popen(sys.argv[1:]); time.sleep(1)"
     with open(task_dir / files.LOG, "ab") as log:
         subprocess.run([sys.executable, "-c", spawner, sys.executable, str(FAKE), str(task_dir)],
@@ -206,7 +206,7 @@ def test_orphan_cancels_itself(tmp_path):
     assert "is gone: cancelling the task" in log_of(task_dir)
 
 
-# --- отмена прогона в процессе
+# In-process run cancellation
 
 
 async def _sleep_with_finally(marks: list[str]) -> None:
@@ -230,6 +230,6 @@ def test_cancellable_passes_core_errors_through(restore_signals):
     async def boom():
         raise KeyError("q1")
 
-    with pytest.raises(KeyError):  # исключение ядра как есть, а не ExceptionGroup
+    with pytest.raises(KeyError):  # Propagate the original core exception, not ExceptionGroup.
         anyio.run(worker.cancellable, boom)
     assert anyio.run(worker.cancellable, lambda: anyio.sleep(0)) is None

@@ -46,7 +46,7 @@ describe("редактор сценария", () => {
     });
     renderRoutes([{ path: "/scenarios/:id", Component: ScenarioEditorPage }], "/scenarios/nfcorpus_rerank");
 
-    // клиентская подсказка видна ещё до проверки
+    // Client hints appear before validation.
     await screen.findByText(/k = 30 больше глубины финального списка 10/);
 
     fireEvent.click(screen.getByRole("button", { name: "Проверить" }));
@@ -57,7 +57,7 @@ describe("редактор сценария", () => {
     });
     expect(field).toBeTruthy();
 
-    // dry-run шлёт текст редактора как есть, без сохранения
+    // Dry-run sends the editor text unchanged without saving.
     const post = calls.find((c) => c.method === "POST")!;
     expect(post.path).toBe("/v1/runs");
     expect(post.body).toEqual({ scenario: yaml, scenario_id: "nfcorpus_rerank", dry_run: true, tags: [] });

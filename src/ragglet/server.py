@@ -1,7 +1,7 @@
 """
-`python -m ragglet.server` — REST API стенда (ragglet-28). Его запускает `start` клиента в корне
-репозитория (в фоне, интерпретатором .venv) и compose (ragglet-34). Остальные настройки —
-переменные RAGGLET_* или .env в рабочем каталоге.
+REST API server: python -m ragglet.server.
+
+Launched by the root CLI or Compose; configure with RAGGLET_* variables or .env.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def main(argv: list[str] | None = None) -> None:
     print(settings.describe(), flush=True)
     registry = FileRegistry(settings.artifacts_dir, settings.builds_dir)
     jobs = ProcessJobManager(registry, cancel_grace_s=settings.cancel_grace_s, builds_dir=settings.builds_dir)
-    # один процесс: очередь задач и блокировки библиотеки живут в его памяти
+    # Use one process: the task queue and library locks are in-memory.
     uvicorn.run(create_app(settings, jobs=jobs, registry=registry), host=settings.host, port=settings.port,
                 workers=1)
 

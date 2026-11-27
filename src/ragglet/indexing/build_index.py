@@ -23,9 +23,9 @@ class BuildResult:
     dataset: str
     corpus_sha256: str
     documents: int
-    targets: list[StorageTarget]  # коллекции, которые пересоздаются
-    warnings: list[Issue]  # валидации датасета
-    index: dict[str, Any] | None = None  # записанные метаданные ragglet; у dry_run их нет
+    targets: list[StorageTarget]  # Collections to recreate.
+    warnings: list[Issue]  # Dataset validation.
+    index: dict[str, Any] | None = None  # Written Ragglet metadata; absent for dry_run.
 
 
 def build_index(
@@ -34,14 +34,17 @@ def build_index(
         dry_run: bool = False,
         progress: Progress = no_progress,
 ) -> BuildResult:
-    """Собирает индекс; `dry_run` — только проверки датасета и storage, без модели и Qdrant."""
+    """
+    Build an index; dry_run checks dataset and storage without loading the model or contacting
+    Qdrant.
+    """
     layout = build_storage_layout(cfg.storage)
     require_implemented(layout)
 
     dataset = resolve_dataset(cfg.dataset.source, cfg.dataset.id, cfg.dataset.revision)
     dataset_dir = dataset.path
     label = describe_dataset(cfg.dataset.source, cfg.dataset.id, dataset.revision)
-    # весь датасет со всеми split — до эмбеддинга, а не после
+    # Validate all splits before embedding.
     parsed, warnings = validate_dataset(dataset_dir, None, label=label)
     result = BuildResult(
         dataset=label,
@@ -58,8 +61,8 @@ def build_index(
     )
     build_env = capture_env(embedder.compute_info())
 
-    # We need vector size before creating collection.
-    # Easiest: embed a tiny sample.
+    # Embed a sample to determine vector size before creating the collection.
+
     sample_vec = embedder.embed_batch(["vector_size_probe"])[0]
     vector_size = len(sample_vec)
 
@@ -111,11 +114,11 @@ def build_index(
             batch_texts.append(chunk_text)
             batch_payloads.append(
                 {
-                    "doc_id": doc.doc_id,          # id документа (BEIR corpus _id) — ground truth
-                    "chunk_id": chunk_id,          # внутренний id чанка: dedup/debug
+                    "doc_id": doc.doc_id,          # BEIR corpus document ID used as ground truth.
+                    "chunk_id": chunk_id,          # Internal chunk ID for deduplication and debugging.
                     "chunk_index": idx,
                     "title": doc.title,
-                    "text": chunk_text,            # полезно для отладки/контекста
+                    "text": chunk_text,            # Retain text for context assembly and debugging.
                 }
             )
             batch_targets.append(layout.route_write(batch_payloads[-1]))
@@ -127,7 +130,7 @@ def build_index(
 
     flush()
 
-    # метаданные — только после всех upsert: их наличие и означает, что индекс полный
+    # Write metadata after all upserts; its presence marks a complete index.
     metadata = build_index_metadata(
         cfg,
         built_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),

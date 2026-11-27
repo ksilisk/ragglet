@@ -1,3 +1,4 @@
+# Test fixture: vector retrieval over the local demo dataset.
 version: 1
 name: "baseline_qdrant"
 description: "Single-source vector retrieval (Qdrant), no rerank, no cache, no generation"
@@ -40,7 +41,7 @@ retrieval:
   strategy: "single"
   top_k: 30
   async: true
-  sources: []   # можно вообще не указывать; если схема требует — оставь пустым
+  sources: []
   merge:
     method: "rrf"
     rrf_k: 60

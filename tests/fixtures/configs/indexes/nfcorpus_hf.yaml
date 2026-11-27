@@ -1,5 +1,4 @@
-# Пример индексации готового датасета с HuggingFace Hub (BEIR).
-# Датасет скачивается и материализуется в локальный BEIR-кэш автоматически.
+# Test fixture: index profile with a Hugging Face source.
 id: "nfcorpus_hf"
 dataset:
   source: "hf"

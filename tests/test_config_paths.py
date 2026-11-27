@@ -19,7 +19,7 @@ PROFILE = {
     "storage": {"endpoint": "http://q:6333", "collection": "c"},
 }
 
-# model-валидатор -> [(корневая модель, переопределения, ожидаемый путь поля)]
+# Model validator -> [(root model, overrides, expected field path)].
 CASES = {
     "scenario.RetrievalConfig._fanout_weights": [
         (scenario.ScenarioConfig, {"retrieval": {"strategy": "fanout_merge", "sources": [{"name": "v", "weight": 0}]}},
@@ -93,7 +93,7 @@ def _model_validators() -> set[str]:
 
 
 def test_every_model_validator_has_a_case():
-    # новый model-валидатор должен бросать FieldError и попасть сюда
+    # Every new model validator must raise FieldError and have a case here.
     assert set(CASES) == _model_validators()
 
 

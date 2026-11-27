@@ -39,7 +39,7 @@ def test_scenario_meta_adds_what_the_schema_lacks(stand):
         "dataset": {"id": "tests/fixtures/datasets/demo"},
         "storage": {"backend": {"type": "qdrant", "endpoint": QDRANT, "collection": "c"}},
     })
-    ScenarioConfig.model_validate(filled)  # умолчания — валидная основа пустого сценария
+    ScenarioConfig.model_validate(filled)  # Defaults form a valid empty scenario.
 
 
 def test_index_profile_meta(stand):
@@ -150,7 +150,7 @@ def test_settings_from_environment(monkeypatch, tmp_path):
     settings = ServerSettings()
     assert settings.qdrant_endpoints == ["http://a:6333", "http://b:6334"]
     assert (settings.host, settings.port, settings.redis_url) == ("0.0.0.0", 9000, None)
-    assert ServerSettings(port=8100).port == 8100  # флаг ragglet serve важнее переменной
+    assert ServerSettings(port=8100).port == 8100  # Server CLI flags override environment variables.
 
 
 def test_server_passes_flags_to_uvicorn(monkeypatch, tmp_path, capsys):

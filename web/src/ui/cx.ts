@@ -1,4 +1,4 @@
-/** Склейка классов: ложные значения пропускаются. */
+/** Join class names, skipping falsy values. */
 export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }

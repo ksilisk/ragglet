@@ -1,6 +1,6 @@
 """
-Файлы задачи в её каталоге: через них общаются менеджер (процесс сервера) и воркер.
-Ядро здесь не импортируется: модуль нужен обеим сторонам, а сервер не должен тянуть torch.
+Task-directory files shared by the server's manager and the worker. Avoid importing the core here:
+the server must not load torch.
 """
 from __future__ import annotations
 
@@ -16,10 +16,10 @@ from pydantic_core import to_jsonable_python
 from ragglet.core.issues import Issue, Severity
 from ragglet.jobs.protocol import ProgressInfo, TaskFailure, TaskKind, TaskRef, TaskSpec, TaskState
 
-TASK = "task.json"  # что выполнять: пишет менеджер при постановке
-LOG = "task.log"  # stdout и stderr воркера
-PROGRESS = "progress.json"  # пишет воркер не чаще раза в секунду
-RESULT = "result.json"  # итог: пишет воркер перед выходом
+TASK = "task.json"  # Task specification written by the manager on enqueue.
+LOG = "task.log"  # Worker stdout and stderr.
+PROGRESS = "progress.json"  # Worker progress, written at most once per second.
+RESULT = "result.json"  # Outcome written by the worker before exit.
 
 
 @dataclass(frozen=True)
@@ -27,18 +27,18 @@ class Outcome:
     state: TaskState  # completed | failed | cancelled
     failure: TaskFailure | None = None
     final_progress: ProgressInfo | None = None
-    result: dict[str, Any] | None = None  # у сборки: documents и записанные метаданные
+    result: dict[str, Any] | None = None  # Build output: document count and written metadata.
 
 
 def write_json(path: Path, data: Any) -> None:
-    """Атомарно: временный .<имя>.tmp рядом и os.replace, читатель не видит половину файла."""
+    """Write a sibling temporary file, then os.replace so readers never see partial content."""
     tmp = path.with_name(f".{path.name}.tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2, default=to_jsonable_python), encoding="utf-8")
     os.replace(tmp, path)
 
 
 def read_json(path: Path) -> Any | None:
-    """None — файла нет или он не JSON (запись атомарна, так бывает только после ручной правки)."""
+    """Return None for missing or invalid JSON; atomic writes prevent partial files."""
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, ValueError):

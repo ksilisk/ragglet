@@ -1,5 +1,5 @@
-// Чтение JSON Schema из /v1/meta: только enum и описания для формы. Раскладка и ограничения
-// «что реализовано» — в UI и в полях meta (ragglet-15, решение 3).
+// Read form enums and descriptions from /v1/meta JSON Schema.
+// UI layout and implemented capabilities come from the UI registry and meta fields.
 
 type Schema = Record<string, unknown>;
 
@@ -21,7 +21,7 @@ function resolve(node: unknown, root: Schema): Schema | null {
   return cur;
 }
 
-/** Узел схемы по пути; индексы списков ведут в items. */
+/** Resolve a schema path, following items for list indices. */
 export function schemaAt(root: Schema, path: readonly (string | number)[]): Schema | null {
   let node = resolve(root, root);
   for (const seg of path) {

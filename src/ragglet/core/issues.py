@@ -16,7 +16,7 @@ class Issue:
     severity: Severity
     where: str
     message: str
-    path: str | None = None  # поле конфига, к которому относится проблема: "retrieval.strategy"
+    path: str | None = None  # Affected config field, e.g. retrieval.strategy.
 
 
 def error(code: str, where: str, message: str, *, path: str | None = None) -> Issue:
@@ -54,7 +54,7 @@ class ValidationError(Exception):
 
 
 def raise_on_errors(title: str, issues: Iterable[Issue], hint: str | None = None) -> list[Issue]:
-    """Бросает ValidationError, если есть хотя бы одна ошибка; иначе возвращает предупреждения."""
+    """Raise ValidationError if any error exists; otherwise return warnings."""
     issues = list(issues)
     if any(i.severity is Severity.ERROR for i in issues):
         raise ValidationError(title, issues, hint)

@@ -109,7 +109,7 @@ def test_weighted_interleave_distribution_and_exhaustion():
     result = merge("weighted", ranked, {"a": 2, "b": 1}, top_k=6)
     assert [i.source for i in result] == ["a", "b", "a", "a", "b", "a"]
     assert all(i.score_fused is None for i in result)
-    assert len(merge("weighted", ranked, top_k=5)) == 5  # old quotas returned 4
+    assert len(merge("weighted", ranked, top_k=5)) == 5  # Rounding must still fill top_k.
     ranked["a"] = ranked["a"][:1]
     assert len(merge("weighted", ranked, {"a": 9, "b": 1}, top_k=7)) == 7
 

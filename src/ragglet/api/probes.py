@@ -20,7 +20,7 @@ from ragglet.stores.qdrant_store_async import (
 
 
 def normalize_endpoint(url: str) -> str:
-    """Схема и хост в нижнем регистре, без / в конце; DNS не разрешаем: localhost ≠ 127.0.0.1."""
+    """Lowercase scheme/host and strip trailing slashes; do not resolve DNS (localhost != 127.0.0.1)."""
     parts = urlsplit(url.strip())
     return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), "", ""))
 
@@ -69,7 +69,7 @@ async def redis(url: str, timeout: float) -> ServiceStatus:
 class TargetState:
     reachable: bool
     error: str | None
-    info: CollectionInfo | None  # None — коллекции нет или endpoint недоступен
+    info: CollectionInfo | None  # None if the collection is missing or the endpoint is unavailable.
 
 
 async def target(endpoint: str, collection: str, timeout: float) -> TargetState:

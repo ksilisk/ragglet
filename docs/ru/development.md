@@ -40,7 +40,7 @@ npm --prefix web run check
 Сквозные тесты требуют Qdrant на 6333, Redis на 6379 и модель эмбеддингов:
 
 ```sh
-docker compose -f docker/docker-compose.yaml --profile qdrant up -d qdrant redis
+docker compose -f compose.yaml --profile qdrant up -d qdrant redis
 uv run pytest -m integration
 ```
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-/** Текущее время, тикает раз в intervalMs, пока active: для «прошло» и «осталось ≈». */
+/** Tick every intervalMs while active for elapsed and remaining time. */
 export function useNow(intervalMs = 1000, active = true): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

@@ -62,6 +62,20 @@ flowchart LR
     Run --> Results[Metrics and artifacts]
 ```
 
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| `ragglet` | CLI and local stand launcher |
+| `Dockerfile`, `compose.yaml` | Image build and service setup |
+| `configs/indexes/`, `configs/scenarios/` | Two index profiles and four scenarios |
+| `src/ragglet/` | Server and execution core |
+| `web/` | Web UI |
+| `tests/` | Python tests and fixtures; UI tests live in `web/src/` |
+| `docs/ru/`, `docs/en/` | Russian and English guides |
+
+`datasets/` holds local data; `results/` holds results and logs. Neither directory is tracked in Git.
+
 ## Documentation and examples
 
 | Task | Guide |
@@ -70,7 +84,6 @@ flowchart LR
 | Understand and compare results | [Metrics](docs/en/metrics.md), [results](docs/en/results.md) |
 | Automate experiments | [REST API](docs/en/api.md) |
 | Change the code | [Architecture](docs/en/architecture.md), [development](docs/en/development.md) |
-| Check multiple nodes | [Qdrant cluster](docker/cluster/README.en.md), [independent sources](docker/fanout/README.en.md) |
 | Diagnose an error | [Troubleshooting](docs/en/troubleshooting.md) |
 
 Ragglet is a research stand for retrieval benchmarks. Qdrant is the supported storage

@@ -4,11 +4,11 @@ import type { ChartTheme } from "./theme";
 type Lib = typeof import("./echarts");
 let loading: Promise<Lib> | null = null;
 
-/** ECharts грузится один раз, при первом графике: плитки и таблицы не ждут его. */
+/** Load ECharts once, on the first chart; cards and tables do not wait for it. */
 export function loadECharts(): Promise<Lib> {
   loading ??= import("./echarts");
   return loading;
 }
 
-/** Опция графика — чистая функция данных и темы (charts/options): её же зовёт экспорт со светлой темой. */
+/** Pure option builder shared by on-screen charts and light-theme exports. */
 export type Build<D> = (data: D, theme: ChartTheme) => EChartsOption;

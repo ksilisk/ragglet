@@ -14,7 +14,7 @@ QRELS_SHA = "b" * 40
 
 
 def _beir_hub(root: Path) -> dict[tuple[str, str], Path]:
-    """Фейковый кэш HF: BeIR/x (parquet) + BeIR/x-qrels (tsv)."""
+    """Fake HF cache: BeIR/x Parquet and BeIR/x-qrels TSV."""
     data = root / "BeIR__x" / DATA_SHA
     (data / "corpus").mkdir(parents=True)
     (data / "queries").mkdir()
@@ -66,7 +66,7 @@ def test_hf_beir_resolves_composite_revision_and_materializes(hub, tmp_path):
 
     assert resolved.revision == f"{DATA_SHA}+{QRELS_SHA}"
     assert resolved.path == tmp_path / "home" / ".cache" / "ragglet" / "beir" / f"BeIR__x@{DATA_SHA}+{QRELS_SHA}"
-    assert [d.title for d in read_corpus(resolved.path)] == ["T", ""]  # null -> "", не "None"
+    assert [d.title for d in read_corpus(resolved.path)] == ["T", ""]  # Null becomes an empty string, not "None".
     assert (resolved.path / "qrels" / "test.tsv").exists()
     assert describe_dataset("hf", "BeIR/x", resolved.revision) == f"hf:BeIR/x@{'a' * 12}+{'b' * 12}"
 
@@ -93,7 +93,7 @@ def test_hf_materialization_is_atomic(hub, monkeypatch, tmp_path):
     with pytest.raises(OSError, match="disk full"):
         resolve_dataset("hf", "BeIR/x")
     cache = tmp_path / "home" / ".cache" / "ragglet" / "beir"
-    assert list(cache.iterdir()) == []  # ни неполной директории, ни tmp
+    assert list(cache.iterdir()) == []  # Neither incomplete output nor temporary directories remain.
 
     monkeypatch.setattr(sources, "_read_parquet_dir", real)
     assert (resolve_dataset("hf", "BeIR/x").path / "queries.jsonl").exists()
@@ -137,7 +137,7 @@ def test_model_revision_from_hf_cache(tmp_path, monkeypatch):
     assert seen == [("sentence-transformers/all-MiniLM-L6-v2", None)]
     with pytest.raises(RuntimeError, match="pin a full commit sha"):
         cached_model_revision("sentence-transformers/all-MiniLM-L6-v2", "missing")
-    assert cached_model_revision(str(tmp_path), None) is None  # локальный путь
+    assert cached_model_revision(str(tmp_path), None) is None  # Local path.
 
 
 def test_redis_embedding_key_includes_model_revision():

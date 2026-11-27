@@ -33,15 +33,12 @@ import { RunOverview } from "./RunOverview";
 
 type TabId = "overview" | "quality" | "latency" | "queries" | "conditions" | "config" | "log" | "files";
 
-/**
- * Реестр вкладок прогона (ragglet-31 §8, вкладки результата — ragglet-32). available решает, есть ли
- * вкладка у прогона в этом состоянии. title — msg(), перевод при выводе.
- */
+/** Run tabs and their state-dependent availability. Translate msg() titles when rendering. */
 export const RUN_TABS: Array<{ id: TabId; title: string; available: (run: S["RunStatus"]) => boolean; Component: ComponentType<{ run: S["RunStatus"] }> }> = [
   { id: "overview", title: msg("Обзор"), available: (r) => r.state === "completed", Component: RunOverview },
   { id: "quality", title: msg("Качество"), available: (r) => r.state === "completed", Component: QualityTab },
   { id: "latency", title: msg("Задержки и нагрузка"), available: (r) => r.state === "completed", Component: LatencyTab },
-  // у упавшего и отменённого — если успел записаться хоть один повтор (решает ответ /queries)
+  // Failed or cancelled runs may have partial repeats; /queries determines availability.
   { id: "queries", title: msg("Запросы"), available: (r) => r.state === "completed" || ((r.state === "failed" || r.state === "cancelled") && r.started_at !== null), Component: QueriesTab },
   { id: "conditions", title: msg("Условия"), available: (r) => r.state !== "queued", Component: ConditionsTab },
   { id: "config", title: msg("Конфиг"), available: () => true, Component: RunConfig },
@@ -127,7 +124,7 @@ function RunHeader({ run }: { run: S["RunStatus"] }) {
     if (ok) cancel.mutate({ kind: "run", id: run.id }, { onError: (e) => !(e instanceof ApiProblem && e.status === 409) && setError(e) });
   };
 
-  // Повторить: тот же snapshot содержимым и та же ссылка на библиотеку (ragglet-28 §9) — через dry-run.
+  // Rerun the same snapshot and library reference through dry-run.
   const onRepeat = async () => {
     setBusy(true);
     setError(null);
@@ -261,7 +258,7 @@ function ScenarioLink({ run }: { run: S["RunStatus"] }) {
   );
 }
 
-/** Активный прогон: шаги фаз, прогресс, предупреждения постановки, очередь (артборд RunRunning). */
+/** Active run phases, progress, enqueue warnings and queue position. */
 function ActiveCard({ run }: { run: S["RunStatus"] }) {
   const t = useT();
   const tasks = useTasks();

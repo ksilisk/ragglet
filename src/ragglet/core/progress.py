@@ -4,7 +4,7 @@ from typing import Protocol
 
 
 class Progress(Protocol):
-    """Ход операции ядра: `done` из `total` на этапе `stage`."""
+    """Core operation progress: done of total at stage."""
 
     def __call__(self, stage: str, done: int, total: int) -> None: ...
 

@@ -35,11 +35,11 @@ from ragglet.registry.protocol import Registry
 
 
 class SpaStaticFiles(StaticFiles):
-    """Файл UI как есть, любой другой путь вне /v1 — index.html: прямые ссылки вроде /runs/<id>."""
+    """Serve UI assets, falling back to index.html for client routes outside /v1."""
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         if path == "v1" or path.startswith("v1/"):
-            raise StarletteHTTPException(404, "Not Found")  # под /v1 фолбэка нет
+            raise StarletteHTTPException(404, "Not Found")  # Never use the SPA fallback for API routes.
         try:
             return await super().get_response(path, scope)
         except StarletteHTTPException as e:
@@ -54,18 +54,18 @@ def create_app(
         jobs: JobManager | None = None,
         registry: Registry | None = None,
 ) -> FastAPI:
-    """Приложение API; без registry — реестр на файлах, без jobs — заглушка менеджера (её зовут тесты)."""
+    """Create the API with a file registry and an in-memory test job manager by default."""
     settings = settings or ServerSettings()
     registry = registry or FileRegistry(settings.artifacts_dir, settings.builds_dir)
     jobs = jobs or InMemoryJobManager(registry)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        # менеджер задач (ragglet-29) живёт вместе с сервером, при остановке гасит процессы задач
+        # Tie job process cleanup to server shutdown.
         async with AsyncExitStack() as stack:
             if isinstance(jobs, AbstractAsyncContextManager):
                 await stack.enter_async_context(jobs)
-            await registry.recover(jobs)  # ragglet-30: после падения сервера — осиротевшие queued/running
+            await registry.recover(jobs)  # Recover queued/running records orphaned by a server crash.
             yield
 
     app = FastAPI(

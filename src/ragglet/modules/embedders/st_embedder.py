@@ -11,7 +11,7 @@ from ragglet.modules.hub import cached_model_revision
 
 
 def hub_model_id(model_name: str) -> str:
-    """Короткое имя -> репозиторий на Hub, как это делает sentence-transformers."""
+    """Expand short model names to Hub repositories as sentence-transformers does."""
     if "/" in model_name or Path(model_name).exists():
         return model_name
     return f"sentence-transformers/{model_name}"

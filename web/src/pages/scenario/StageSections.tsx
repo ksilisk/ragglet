@@ -94,7 +94,7 @@ export function GenerationSection() {
   const keySet = stand.data?.env[keyEnv];
   const setOn = (v: boolean) => {
     edit(["generation", "enabled"], v);
-    if (v && !context) edit(["context", "enabled"], true); // generation требует context (валидатор схемы)
+    if (v && !context) edit(["context", "enabled"], true); // Schema validation requires context when generation is enabled.
   };
   return (
     <Section id="generation" title="Generation" toggle={{ on, set: setOn }} summary={on ? `${provider}${model ? ` · ${model}` : ""}` : t("выключена")}>

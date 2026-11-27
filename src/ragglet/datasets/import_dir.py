@@ -12,7 +12,7 @@ def _iter_files(root: Path) -> Iterable[Path]:
 
 
 def _doc_id(raw: str) -> str:
-    """doc_id из относительного пути/ссылки: отрезаем chunk-суффикс `#idx` и расширение."""
+    """Derive doc_id from a relative path or link, stripping the #idx chunk suffix and extension."""
     base = raw.rsplit("#", 1)[0]
     return PurePosixPath(base).with_suffix("").as_posix()
 
@@ -24,14 +24,9 @@ def import_directory(
     split: str = "test",
 ) -> dict[str, int]:
     """
-    Конвертирует директорию с текстовым корпусом (+ опциональный legacy-манифест запросов)
-    в BEIR-датасет (corpus.jsonl / queries.jsonl / qrels/<split>.tsv).
-
-    Authoring-инструмент: собрать BEIR-датасет из своих .md/.txt. Не является runtime-форматом.
-
-    - corpus_dir: .md/.txt файлы; doc_id = относительный путь без расширения.
-    - queries_jsonl: legacy-манифест {"id","question","relevant":["doc#idx" | "doc"]};
-      relevant приводится к doc-level id (chunk-суффикс и расширение отбрасываются).
+    Convert .md/.txt files and an optional legacy query manifest to BEIR files. Document IDs are
+    relative paths without extensions. queries_jsonl contains {id, question, relevant: [doc#idx |
+    doc]}; relevance is normalized to document IDs. This is an authoring tool, not a runtime format.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
 

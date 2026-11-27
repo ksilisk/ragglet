@@ -1,4 +1,4 @@
-/* Страница сравнения прогонов (ragglet-32 §9): классы в стиле артбордов, цвета — токены. */
+/* Run comparison layout using theme tokens. */
 .runs {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));

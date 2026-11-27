@@ -22,11 +22,7 @@ import r from "./results.module.css";
 type Pick = "all" | number;
 const save = (name: string, table: Table) => downloadCsv(`${name}.csv`, table.header, table.rows);
 
-/**
- * «Задержки и нагрузка» (ragglet-32 §6): перцентили по стадиям, распределение lat_total_ms, линия
- * времени, пропускная способность и исходы по повторам, кэш. Всё, кроме перцентилей и таблиц из
- * summary, строится по per-query.
- */
+/** Latency, throughput, outcomes and cache charts. Percentiles and tables use summaries; other charts use per-query data. */
 export function LatencyTab({ run }: { run: S["RunStatus"] }) {
   const t = useT();
   const query = useRunInclude(run.id, "summary");
@@ -77,7 +73,7 @@ interface PerQuery {
 
 const picked = (rows: RepeatRows, pick: Pick) => (pick === "all" ? rows.repeats : rows.repeats.filter((x) => x === pick));
 
-/** Подпись вместо графика, когда per-query нет, не загрузились или ещё грузятся. */
+/** Placeholder for unavailable, failed or loading per-query data. */
 function PerQueryState({ perQuery }: { perQuery: PerQuery }) {
   const t = useT();
   if (perQuery.none) return <Empty>{t("per-query не сохранялись (run.save_per_query: false): доступны только итоги summary.")}</Empty>;
@@ -92,7 +88,7 @@ function PercentileCard({ summary, pick, rows, name }: { summary: Summary; pick:
   if (!grid.hasTotal) return <Card title={t("Перцентили по стадиям")}><Empty>{t("В summary нет перцентилей задержек.")}</Empty></Card>;
   const count = (stage: (typeof grid.stages)[number] | "total") => {
     if (rows) return picked(rows, pick).reduce((acc, rep) => acc + stageCount(rows.rows.get(rep) ?? [], stage), 0);
-    // Новые summary сохраняют число замеров merge и при save_per_query: false.
+    // New summaries retain merge sample counts even with save_per_query disabled.
     if (stage !== "merge") return null;
     const repeats = pick === "all" ? summary.repeats : [summary.repeats[pick]];
     const counts = repeats.map((row) => num(row, "merge_completed_count"));

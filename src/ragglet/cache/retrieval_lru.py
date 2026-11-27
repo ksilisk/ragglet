@@ -29,9 +29,7 @@ class LRURetrievalCache:
         sources_sig: Any,
         merge_sig: Any,
     ) -> str:
-        """
-        Делай ключ зависимым от того, что влияет на результат retrieval.
-        """
+        """Include every setting that affects retrieval results in the key."""
         payload = {
             "scenario": scenario_name,
             "q": query_text,

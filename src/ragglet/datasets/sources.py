@@ -13,36 +13,35 @@ from ragglet.core.issues import ValidationError, error
 
 @dataclass(frozen=True)
 class ResolvedDataset:
-    path: Path  # локальная директория с BEIR-триадой
-    revision: str | None  # разрешённая ревизия источника; None — у источника нет ревизий
+    path: Path  # Local directory containing the BEIR files.
+    revision: str | None  # Resolved source revision; None if the source is unversioned.
 
 
 class DatasetSource(Protocol):
     supports_revision: bool
 
     def resolve(self, dataset_id: str, revision: str | None, offline: bool = False) -> ResolvedDataset:
-        """offline — только то, что уже на диске: нет — FileNotFoundError, без сети."""
+        """In offline mode use disk only; raise FileNotFoundError on a cache miss."""
         ...
 
 
 class LocalSource:
-    """`id` — путь к BEIR-директории. Ревизий нет: версия local-датасета — хэш содержимого."""
+    """id is a BEIR directory path. Local sources use content hashes, not revisions."""
 
     supports_revision = False
 
     def resolve(self, dataset_id: str, revision: str | None, offline: bool = False) -> ResolvedDataset:
         path = Path(dataset_id)
         if not path.is_dir():
-            # путь — на машине, где идёт проверка; через API это сервер, а не клиент
+            # Resolve paths on the validation host: the server when using the API.
             raise _not_found(str(path), f"local dataset directory not found: {path.resolve()}", "dataset.id")
         return ResolvedDataset(path=path, revision=None)
 
 
 class HfSource:
     """
-    `id` — repo id датасета на HuggingFace Hub, ревизия — коммит репозитория.
-    У BeIR/* qrels лежат в соседнем `{id}-qrels`, поэтому ревизия составная:
-    `<data_sha>+<qrels_sha>`.
+    id is a Hugging Face dataset repository; revisions are commits. BeIR/* stores qrels in
+    {id}-qrels, so the combined revision is <data_sha>+<qrels_sha>.
     """
 
     supports_revision = True
@@ -52,7 +51,7 @@ class HfSource:
         fetch = _cached_snapshot if offline else _snapshot
         snap = fetch(dataset_id, data_rev or None)
 
-        # Зеркала, которые раздают BEIR как есть (corpus.jsonl/queries.jsonl/qrels).
+        # Mirrors serving BEIR files directly (corpus.jsonl/queries.jsonl/qrels).
         if (snap / "corpus.jsonl").exists() or (snap / "corpus.jsonl.gz").exists():
             if sep:
                 raise ValueError(f"{dataset_id} has no separate qrels repository; pin a single commit")
@@ -91,7 +90,7 @@ def check_source(source: str, revision: str | None) -> None:
 def resolve_dataset(
         source: str, dataset_id: str, revision: str | None = None, *, offline: bool = False
 ) -> ResolvedDataset:
-    """offline=True — без сети: hf только из локального кэша, иначе FileNotFoundError."""
+    """Offline mode uses the local HF cache only; missing entries raise FileNotFoundError."""
     check_source(source, revision)
     return SOURCES[source].resolve(dataset_id, revision, offline)
 
@@ -108,7 +107,10 @@ def _not_found(where: str, message: str, path: str) -> ValidationError:
 
 
 def _cached_snapshot(repo_id: str, revision: str | None) -> Path:
-    """Только из локального кэша HF: нет — LocalEntryNotFoundError (подкласс FileNotFoundError)."""
+    """
+    Read only from the HF cache; a miss raises LocalEntryNotFoundError (a FileNotFoundError
+    subclass).
+    """
     return _snapshot(repo_id, revision, local_files_only=True)
 
 
@@ -124,7 +126,7 @@ def _snapshot(repo_id: str, revision: str | None, **download: bool) -> Path:
         raise _not_found(f"{repo_id}@{revision}", f"revision {revision!r} not found in {repo_id}",
                          "dataset.revision") from e
     except RepositoryNotFoundError as e:
-        # сетевые ошибки Hub остаются сбоем: это стенд, а не конфиг
+        # Hub network errors are service failures, not config errors.
         raise _not_found(repo_id, f"dataset repository {repo_id!r} not found on HuggingFace Hub "
                                   "(or access is denied)", "dataset.id") from e
 
@@ -154,8 +156,10 @@ def _write_jsonl(df, path: Path, fields: dict[str, str]) -> None:
 
 
 def _materialize_from_parquet(repo_id: str, snap: Path, qrels_src: Path, out: Path) -> None:
-    """Конвенция BeIR/*: corpus/queries как parquet. Пишем во временную директорию и
-    переименовываем: существующая `out` всегда полная."""
+    """
+    Materialize BeIR/* parquet corpus/queries into a temporary directory, then rename it so out is
+    always complete.
+    """
     tmp = out.with_name(f".{out.name}.{uuid4().hex}.tmp")
     try:
         (tmp / "qrels").mkdir(parents=True)

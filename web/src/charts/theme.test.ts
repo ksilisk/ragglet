@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { LIGHT } from "./theme";
 
-// Экспорт графиков всегда в светлой теме (решение 3 ревью): её значения — копия :root из tokens.css.
+// Exports use the light theme, matching :root in tokens.css.
 describe("светлая тема графиков", () => {
   it("совпадает с токенами tokens.css", () => {
     const css = readFileSync(resolve(__dirname, "../ui/tokens.css"), "utf8");

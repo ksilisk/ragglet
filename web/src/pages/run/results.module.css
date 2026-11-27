@@ -1,4 +1,4 @@
-/* Вкладки результата прогона и сравнение (ragglet-32): раскладка артбордов RunOverview и RunQueries. */
+/* Run result and comparison layouts. */
 .grid2 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -64,7 +64,7 @@
   color: var(--muted);
   font-size: 12px;
 }
-/* «Запросы»: таблица слева, панель запроса справа (артборд RunQueries) */
+/* Queries table with a detail panel on the right. */
 .queries {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

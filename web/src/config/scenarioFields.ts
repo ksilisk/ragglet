@@ -3,9 +3,9 @@ import type { Registry } from "./registry";
 
 export type ScenarioSection = "general" | "data" | "retrieval" | "rerank" | "context" | "generation" | "cache" | "load" | "timeouts" | "metrics";
 
-/** Секции в порядке стадий конвейера (ragglet-15, решение 3). */
+/** Sections follow pipeline order. */
 export const SCENARIO_SECTIONS: ReadonlyArray<{ id: ScenarioSection; title: string }> = [
-  // title — msg(): переводится при выводе (SectionNav)
+  // SectionNav translates msg() titles when rendering.
   { id: "data", title: msg("Датасет и индекс") },
   { id: "retrieval", title: "Retrieval" },
   { id: "rerank", title: "Rerank" },

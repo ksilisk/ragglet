@@ -16,7 +16,7 @@ const SOURCE: Record<CheckResult["source"], string> = {
   task: msg("старт задачи"),
 };
 
-/** Панель «Проверка» (как Problems в IDE): клик по строке — к полю или к строке YAML. */
+/** Navigate from an issue to its form field or YAML location. */
 export function ProblemsPanel({ report }: { report?: (check: CheckResult) => ReactNode }) {
   const t = useT();
   const { store } = useEditorContext();

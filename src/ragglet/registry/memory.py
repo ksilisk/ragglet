@@ -26,7 +26,7 @@ from ragglet.registry.protocol import (
 
 
 def unique_id(base: str, taken: Callable[[str], bool]) -> str:
-    """base, а если занят — base-2, base-3: время в id всегда настоящее."""
+    """Reserve base, base-2, base-3, etc. without altering the timestamp in the ID."""
     candidate, n = base, 2
     while taken(candidate):
         candidate, n = f"{base}-{n}", n + 1
@@ -34,7 +34,7 @@ def unique_id(base: str, taken: Callable[[str], bool]) -> str:
 
 
 class InMemoryRegistry:
-    """Тестовый двойник реестра: записи в памяти процесса, каталогов не создаёт и артефактов не читает."""
+    """In-memory registry test double; creates no directories and reads no artifacts."""
 
     def __init__(
             self,
@@ -53,7 +53,7 @@ class InMemoryRegistry:
         root = run_root(self.artifacts_dir, new.scenario)
         run_id = unique_id(
             f"{new.name}_{now:%Y%m%dT%H%M%SZ}",
-            # каталог мог создать и CLI, который до ragglet-37 зовёт ядро в обход API
+            # A directory may already exist from a legacy direct core invocation.
             lambda candidate: candidate in self._runs or (root / candidate).exists()
             or (self.artifacts_dir / candidate).exists(),
         )
@@ -109,4 +109,4 @@ class InMemoryRegistry:
         return None
 
     async def recover(self, jobs: JobManager) -> None:
-        """Записи живут только в памяти процесса: после рестарта восстанавливать нечего."""
+        """In-memory records do not survive restart, so there is nothing to recover."""

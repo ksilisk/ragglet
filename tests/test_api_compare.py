@@ -1,4 +1,4 @@
-"""Сравнение прогонов через API: различия по классам, вердикт, прогоны без manifest, ошибки запроса."""
+"""Run comparison API: difference categories, comparability, missing manifests, and request errors."""
 from __future__ import annotations
 
 import json
@@ -67,7 +67,7 @@ def test_run_without_manifest_compares_config_only(stand):
     assert body["missing_manifest"] == [B]
     assert all(d["path"].startswith("scenario.") for d in body["differences"])
     assert (body["quality_comparable"], body["latency_comparable"]) == (None, None)
-    assert body["runs"][1]["summary"] is None  # упал до summary
+    assert body["runs"][1]["summary"] is None  # Failed before writing the summary.
 
 
 @pytest.mark.parametrize("ids", [A, f"{A},{A}", ",".join([A] * 7)])
@@ -83,5 +83,5 @@ def test_unknown_run_is_404_and_route_is_not_shadowed(stand):
     response = stand.client.get("/v1/runs/compare", params={"ids": f"{A},nope_20260101T000000Z"})
     assert response.status_code == 404
     assert response.json()["issues"][0]["code"] == "run.not_found"
-    # /v1/runs/compare без ids — не прогон с id «compare»
+    # Missing ids must not route to a run named "compare".
     assert stand.client.get("/v1/runs/compare").status_code == 422

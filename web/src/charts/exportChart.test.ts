@@ -8,7 +8,7 @@ import { qualityByKOption } from "./options/qualityByK";
 import { timelineOption } from "./options/timeline";
 import { LIGHT } from "./theme";
 
-// Экспорт всегда светлый (решение 3 ревью): проверяем опцию и настоящий SVG из ECharts (SSR).
+// Verify light-theme options and actual ECharts SSR output.
 describe("экспорт графиков", () => {
   const data = qualityByMetric(nfcorpus as unknown as Summary, "doc", "lines");
 
@@ -26,7 +26,7 @@ describe("экспорт графиков", () => {
     const svg = chart.renderToSVGString();
     chart.dispose();
     expect(svg.startsWith("<svg")).toBe(true);
-    expect(svg).toContain(LIGHT.series[0]); // nDCG — первый слот
+    expect(svg).toContain(LIGHT.series[0]); // nDCG uses the first palette slot.
     expect(svg).toContain("nDCG");
   });
 });

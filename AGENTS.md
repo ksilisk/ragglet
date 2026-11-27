@@ -20,7 +20,7 @@
   Label incomplete snippets and placeholders; explain commands that delete data.
 - When moving pages, update links, anchors, and documentation references in code comments.
   Check that RU/EN page sets match and examples conform to the schemas and CLI.
-- Keep Docker example instructions beside their code in `README.md` and `README.en.md`.
+- Keep Docker setup in the root `Dockerfile` and `compose.yaml`; document usage in the quickstart.
   Research results do not replace instructions for the current version.
 
 ## Validation

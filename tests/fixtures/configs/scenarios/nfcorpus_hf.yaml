@@ -1,5 +1,4 @@
-# Пример бенчмарка на готовом датасете BEIR nfcorpus (с HuggingFace Hub).
-# Требует предварительной сборки индекса: ragglet index build configs/indexes/nfcorpus_hf.yaml
+# Test fixture: scenario with a Hugging Face source.
 version: 1
 name: "nfcorpus_hf"
 description: "BEIR nfcorpus (HF Hub): single-source vector retrieval, document-level метрики."

@@ -28,15 +28,15 @@ TERMINAL_STATES = frozenset({TaskState.COMPLETED, TaskState.FAILED, TaskState.CA
 @dataclass(frozen=True)
 class TaskRef:
     kind: TaskKind
-    id: str  # id прогона или сборки из реестра: своих id у задач нет
+    id: str  # Run or build ID from the registry; tasks have no separate IDs.
 
 
 @dataclass(frozen=True)
 class TaskSpec:
     ref: TaskRef
-    name: str  # сценарий или профиль: для очереди и шапки
-    config: dict[str, Any]  # проверенный конфиг; воркер валидирует его заново
-    run_dir: Path | None = None  # каталог задачи: прогона или сборки; его создаёт реестр при постановке
+    name: str  # Scenario or profile name for queue and header display.
+    config: dict[str, Any]  # Validated config; the worker validates it again.
+    run_dir: Path | None = None  # Run or build directory created by the registry on enqueue.
 
 
 @dataclass(frozen=True)
@@ -44,16 +44,16 @@ class ProgressInfo:
     stage: str  # queries | corpus
     done: int
     total: int
-    first_at: datetime  # первое событие: от него UI считает «осталось ≈»
+    first_at: datetime  # First progress event, used for the UI's remaining-time estimate.
     updated_at: datetime
 
 
 @dataclass(frozen=True)
 class TaskFailure:
-    type: str  # класс исключения
+    type: str  # Exception class name.
     message: str
-    qid: str | None = None  # из __notes__ ядра
-    title: str | None = None  # у ValidationError второго preflight при старте
+    qid: str | None = None  # Core exception __notes__.
+    title: str | None = None  # ValidationError issues from preflight at worker startup.
     hint: str | None = None
     issues: tuple[Issue, ...] = ()
 
@@ -63,7 +63,7 @@ class TaskStatus:
     ref: TaskRef
     name: str
     state: TaskState
-    position: int | None  # в очереди: 1 — следующая; иначе None
+    position: int | None  # Queue position, starting at 1; None outside the queue.
     enqueued_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
@@ -75,31 +75,32 @@ class TaskStatus:
 class LogChunk:
     text: str
     next_offset: int
-    complete: bool  # задача завершена и лог дочитан
+    complete: bool  # Task finished and log fully read.
 
 
 class TaskFinished(Exception):
-    """Отмена задачи, которая уже завершилась."""
+    """Cancellation requested for an already finished task."""
 
 
 class JobManager(Protocol):
     """
-    Выполняет прогоны и сборки по одному на стенд (ragglet-29). При каждом переходе
-    состояния сам зовёт Registry.update; прогресс и лог держит у себя.
+    Run one task at a time, update the registry on each transition, and retain progress and logs.
     """
 
     async def submit(self, spec: TaskSpec) -> TaskStatus: ...
 
     async def status(self, ref: TaskRef) -> TaskStatus | None:
-        """None — менеджер задачу не знает (например, она завершилась до рестарта сервера)."""
+        """Return None for unknown tasks, e.g. those completed before server restart."""
         ...
 
     async def cancel(self, ref: TaskRef) -> TaskStatus:
-        """queued — убрать; running — прервать процесс; завершённая — TaskFinished."""
+        """
+        Remove queued tasks, interrupt running workers, or raise TaskFinished for finished tasks.
+        """
         ...
 
     async def log(self, ref: TaskRef, offset: int = 0, limit: int = 65536) -> LogChunk: ...
 
     async def queue(self) -> list[TaskStatus]:
-        """Текущая задача, затем ожидающие по порядку."""
+        """Return the current task followed by queued tasks in order."""
         ...

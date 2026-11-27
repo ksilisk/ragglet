@@ -10,8 +10,8 @@ from ragglet.config.scenario import ScenarioConfig
 class RunPlan:
     repeats: int
     queries_per_repeat: int
-    total: int  # запросов за прогон: total у progress("queries", ...)
-    load: dict[str, Any]  # run.load: type и параметры модели нагрузки
+    total: int  # Query count per run: total in progress("queries", ...).
+    load: dict[str, Any]  # run.load model type and parameters.
 
 
 def run_plan(cfg: ScenarioConfig, n_queries: int) -> RunPlan:

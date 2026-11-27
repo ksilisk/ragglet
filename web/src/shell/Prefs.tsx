@@ -31,7 +31,7 @@ const THEMES: Array<{ id: Theme; label: string }> = [
 ];
 const LANGS: Lang[] = ["ru", "en"];
 
-/** Тема и язык в шапке: сегментированные переключатели; выбор хранится в localStorage. */
+/** Header theme and language controls, persisted in localStorage. */
 export function Prefs() {
   const t = useT();
   const [theme, setTheme] = useTheme();

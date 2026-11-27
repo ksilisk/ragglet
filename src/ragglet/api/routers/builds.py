@@ -35,7 +35,7 @@ from ragglet.jobs.protocol import TaskKind, TaskRef, TaskSpec, TaskState
 from ragglet.registry.listing import BUILD_SORT_KEYS, duration_s
 from ragglet.registry.protocol import BuildQuery, BuildRecord, NewBuild
 
-if TYPE_CHECKING:  # build_index тянет torch: в API — только при проверке
+if TYPE_CHECKING:  # Import build_index (and torch) only when validating.
     from ragglet.indexing.build_index import BuildResult
 
 router = APIRouter(tags=["builds"])
@@ -45,9 +45,8 @@ INCLUDE = {"profile"}
 
 
 async def build_check(svc: Services, cfg: IndexProfileConfig, result: BuildResult) -> BuildCheck:
-    """
-    BuildResult ядра плюс то, чего ядро не знает: dry-run сборки к Qdrant не подключается.
-    Это данные, а не проверки: недоступный endpoint — reachable: false, а не 422.
+    """Enrich BuildResult with Qdrant state, which dry-run does not probe.
+    An unavailable endpoint is reported as reachable=false, not a validation error.
     """
     timeout = svc.settings.probe_timeout_s
     states = await probes.gather([partial(probes.target, t.endpoint, t.collection, timeout) for t in result.targets])
@@ -80,7 +79,7 @@ async def build_check(svc: Services, cfg: IndexProfileConfig, result: BuildResul
     responses={200: {"model": BuildCheck}, 202: {"model": BuildAccepted}, 422: {"model": Problem}},
 )
 async def post_build(req: BuildRequest, response: Response, svc: Svc) -> BuildCheck | BuildAccepted:
-    """dry_run — что будет пересоздано (200 или 422); иначе проверка и постановка в очередь (202)."""
+    """Validate with dry_run (200 or 422); otherwise validate and enqueue (202)."""
     cfg = parse_config(req.profile, IndexProfileConfig, TITLE)
     check_library_ref(req.profile_id, cfg.id, "profile_id")
     result = await check_build(cfg)  # ValidationError — 422
@@ -127,12 +126,12 @@ async def list_builds(
         svc: Svc,
         state: TaskState | None = None,
         profile_id: str | None = None,
-        dataset: Annotated[str | None, Query(description="source:id — любая ревизия; с @ревизией — точная")] = None,
-        collection: Annotated[str | None, Query(description="среди целей сборки")] = None,
+        dataset: Annotated[str | None, Query(description="source:id matches any revision; append @revision for an exact match")] = None,
+        collection: Annotated[str | None, Query(description="Match any build target")] = None,
         since: datetime | None = None,
         until: datetime | None = None,
         q: str | None = None,
-        sort: Annotated[str, Query(description="ключ сортировки, '-' — по убыванию; null всегда в конце")] = "-enqueued_at",
+        sort: Annotated[str, Query(description="Sort key; prefix with '-' for descending order; nulls always last")] = "-enqueued_at",
         offset: Annotated[int, Query(ge=0)] = 0,
         limit: Annotated[int, Query(ge=1, le=500)] = 50,
 ) -> BuildList:

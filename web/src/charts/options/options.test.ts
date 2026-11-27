@@ -42,7 +42,7 @@ describe("качество по k", () => {
   });
 
   it("цвет закреплён за метрикой, а не за местом в списке", () => {
-    // у s0 нет nDCG: Recall всё равно второго цвета, а не первого
+    // Recall retains its color even when nDCG is absent.
     const series = seriesOf(qualityByKOption(qualityByMetric(five, "doc", "lines"), theme)).filter((s) => s.type === "line");
     expect(series[0]!.name).toBe("Recall");
     expect(series[0]!.color).toBe(LIGHT.series[METRIC_SLOT.recall]);

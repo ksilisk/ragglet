@@ -16,7 +16,7 @@ import { ACTIVE, StateChip } from "../../ui/states";
 import s from "../scenarios/scenarios.module.css";
 
 const LIMIT = 50;
-// подписи — msg(), перевод при выводе
+// Translate msg() labels when rendering.
 const STATES: Array<{ id: S["TaskState"] | ""; label: string }> = [
   { id: "", label: msg("все состояния") },
   { id: "completed", label: msg("готово") },
@@ -30,7 +30,7 @@ const PERIODS: Array<{ id: string; label: string; days: number | null }> = [
   { id: "30d", label: msg("за 30 дней"), days: 30 },
   { id: "7d", label: msg("за 7 дней"), days: 7 },
 ];
-// колонки, по которым сортирует сервер (RUN_SORT_KEYS реестра): id колонки → ключ сортировки
+// Map column IDs to server-supported RUN_SORT_KEYS.
 const SORTABLE: Record<string, string> = {
   start: "enqueued_at",
   duration: "duration",
@@ -43,7 +43,7 @@ const SORTABLE: Record<string, string> = {
   timeout: "timeout_rate",
 };
 
-/** Реестр прогонов по артборду Runs: фильтры и сортировка — в URL и на сервере, активные сверху. */
+/** Run list with server-side filters and sorting in the URL; active runs appear first. */
 export default function RunsPage() {
   const t = useT();
   const [params, setParams] = useSearchParams();
@@ -67,7 +67,7 @@ export default function RunsPage() {
   };
   const runs = useRuns(query);
   const navigate = useNavigate();
-  // выбор для сравнения: в порядке отметки (первый — базовый), переживает смену фильтров и страниц
+  // Preserve comparison selection order across pages and filters; the first run is the baseline.
   const [selected, setSelected] = useState<string[]>([]);
   const toggle = (id: string) => setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const tasks = useTasks();
@@ -91,7 +91,7 @@ export default function RunsPage() {
 
   const progress = new Map((tasks.data ?? []).filter((t) => t.kind === "run").map((t) => [t.id, t]));
   const items = runs.data?.items ?? [];
-  // активные закреплены сверху страницы
+  // Pin active runs to the top of the page.
   const rows = [...items.filter((r) => ACTIVE.has(r.state)), ...items.filter((r) => !ACTIVE.has(r.state))];
   const total = runs.data?.total ?? 0;
   const scenarioNames = [...new Set((scenarios.data ?? []).map((x) => x.id))].sort();

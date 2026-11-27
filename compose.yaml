@@ -1,17 +1,11 @@
-x-qdrant: &qdrant
-  image: qdrant/qdrant:v1.17.0
-  healthcheck:
-    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200 ' <&3"]
-    interval: 10m
-    start_period: 1m
-    start_interval: 1s
-    timeout: 5s
+# Preserve the project and volumes used before Compose moved to the repository root.
+name: docker
 
 services:
   ragglet:
     build:
-      context: ..
-      dockerfile: docker/Dockerfile
+      context: .
+      dockerfile: Dockerfile
       args:
         RAGGLET_COMMIT: ${RAGGLET_COMMIT:-}
     image: ragglet:local
@@ -27,9 +21,9 @@ services:
       RAGGLET_REDIS_URL:
       OPENAI_API_KEY:
     volumes:
-      - ../configs:/app/configs
-      - ../datasets:/app/datasets:ro
-      - ../results:/app/results
+      - ./configs:/app/configs
+      - ./datasets:/app/datasets:ro
+      - ./results:/app/results
       - ragglet_cache:/home/ragglet/.cache
     depends_on:
       qdrant: {condition: service_healthy}
@@ -46,7 +40,7 @@ services:
     command: ["redis-server", "--appendonly", "yes"]
     ports: ["127.0.0.1:6379:6379"]
     volumes: [redis_data:/data]
-    profiles: [qdrant, qdrant-multi, milvus, weaviate, pgvector, app]
+    profiles: [qdrant, app]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10m
@@ -55,40 +49,18 @@ services:
       timeout: 5s
 
   qdrant:
-    <<: *qdrant
+    image: qdrant/qdrant:v1.17.0
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200 ' <&3"]
+      interval: 10m
+      start_period: 1m
+      start_interval: 1s
+      timeout: 5s
     ports: ["127.0.0.1:6333:6333"]
     volumes: [qdrant_data:/qdrant/storage]
     profiles: [qdrant, app]
 
-  qdrant-shard-0:
-    <<: *qdrant
-    ports: ["127.0.0.1:6333:6333"]
-    volumes: [qdrant_shard0_data:/qdrant/storage]
-    profiles: [qdrant-multi]
-
-  qdrant-shard-1:
-    <<: *qdrant
-    ports: ["127.0.0.1:6334:6333"]
-    volumes: [qdrant_shard1_data:/qdrant/storage]
-    profiles: [qdrant-multi]
-
-  pgvector:
-    image: pgvector/pgvector:pg16
-    container_name: ragglet-pgvector
-    environment:
-      POSTGRES_USER: ragglet
-      POSTGRES_PASSWORD: ragglet
-      POSTGRES_DB: ragglet
-    ports:
-      - "5432:5432"
-    volumes:
-      - pg_data:/var/lib/postgresql/data
-    profiles: [pgvector]
-
 volumes:
   redis_data:
   qdrant_data:
-  qdrant_shard0_data:
-  qdrant_shard1_data:
-  pg_data:
   ragglet_cache:

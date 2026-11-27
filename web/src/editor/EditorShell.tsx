@@ -12,7 +12,7 @@ import { useEditor, useEditorContext, type CheckResult } from "./store";
 import { YamlEditor } from "./YamlEditor";
 import { rangeOf } from "../config/yamlDoc";
 
-/** Общий редактор конфига: шапка страницы, «Форма | YAML», секции с навигацией, панель «Проверка». */
+/** Shared config editor: form/YAML views, section navigation and problems panel. */
 export function EditorShell({ head, sections, children, report }: {
   head: ReactNode;
   sections: ReadonlyArray<{ id: string; title: string }>;
@@ -28,7 +28,7 @@ export function EditorShell({ head, sections, children, report }: {
   const issues = useVisibleIssues();
   const diagnostics = useMemo(() => yamlDiagnostics(text, parsed, issues), [text, parsed, issues]);
 
-  // Клик в панели «Проверка»: поле формы, если оно есть, иначе строка во вкладке YAML.
+  // Focus the form field when available; otherwise jump to the YAML location.
   useEffect(() => {
     if (!focus) return;
     const st = store.getState();
@@ -51,7 +51,7 @@ export function EditorShell({ head, sections, children, report }: {
       const cur = store.getState();
       cur.setTab("yaml");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- реагируем только на новый запрос фокуса
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- respond only to a new focus request
   }, [focus?.seq]);
 
   const reveal = useMemo(() => {
@@ -62,7 +62,7 @@ export function EditorShell({ head, sections, children, report }: {
     }
     if (focus.line) return { offset: offsetOf(text, focus.line), seq: focus.seq };
     return null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- позиция считается в момент запроса
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- calculate the position when requested
   }, [focus?.seq]);
 
   return (

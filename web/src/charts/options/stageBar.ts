@@ -6,11 +6,7 @@ import { STAGE_SLOT, labelOn, slotColor } from "../palette";
 import type { ChartTheme } from "../theme";
 import { asParams, base, categoryAxis, legend, tipRow, tipTitle, tooltip, valueAxis } from "./common";
 
-/**
- * Задержки по стадиям: строка — прогон (в «Обзоре» одна), сегменты — стадии в порядке конвейера,
- * отметка — total. Цвета стадий одни на всех экранах. Сумма медиан стадий — не медиана total:
- * это подписано под графиком.
- */
+/** One latency bar per run, with stages in pipeline order and a total marker. Stage medians do not sum to the total median. */
 export interface StageBarRow {
   label: string;
   values: Partial<Record<Stage, number | null>>;
@@ -23,13 +19,13 @@ export interface StageBarData {
   percentile: number;
 }
 
-/** Подписи оси: целые без дробной части, меньше 10 — с одним знаком. */
+/** Integer axis labels above 10; one decimal below. */
 export const axisMs = (v: number) => (Number.isInteger(v) ? fmtNumber(v) : fmtMs(v));
 
 export const stageBarHeight = (rows: number) => 64 + rows * 34;
 
 export function stageBarOption(d: StageBarData, theme: ChartTheme): EChartsOption {
-  // Merge уже включён в retrieve, в том числе в старых/неполных summary без retrieve.
+  // Merge is already included in retrieve, even in older or incomplete summaries without retrieve.
   const pipeline = d.stages.filter((stage) => stage !== "merge");
   const totalName = translate("total p{p}", { p: d.percentile });
   const widest = Math.max(1, ...d.rows.map((r) => Math.max(r.total ?? 0, pipeline.reduce((a, st) => a + (r.values[st] ?? 0), 0))));
@@ -48,7 +44,7 @@ export function stageBarOption(d: StageBarData, theme: ChartTheme): EChartsOptio
       color: labelOn(STAGE_SLOT[stage]),
       fontFamily: theme.fontMono,
       fontSize: 11,
-      // подпись — только если сегмент достаточно широк
+      // Label only sufficiently wide segments.
       formatter: (p) => (typeof p.value === "number" && p.value / widest > 0.12 ? `${stage} ${fmtMs(p.value)}` : ""),
     },
     emphasis: { focus: "series" },

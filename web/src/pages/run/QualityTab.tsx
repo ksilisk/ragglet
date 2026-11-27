@@ -20,7 +20,7 @@ import { CsvButton } from "../../charts/ExportMenu";
 const save = (name: string, table: Table) => downloadCsv(`${name}.csv`, table.header, table.rows);
 import r from "./results.module.css";
 
-/** «Качество» (ragglet-32 §5): метрика × k по уровням, раскрытие по повторам, промахи со ссылками. */
+/** Quality metrics by level and k, with repeat breakdowns and links to missed queries. */
 export function QualityTab({ run }: { run: S["RunStatus"] }) {
   const t = useT();
   const query = useRunInclude(run.id, "summary");
@@ -164,7 +164,7 @@ function QualityTable({ summary, level, name }: { summary: Summary; level: Level
   );
 }
 
-/** Промахи при k по повторам: n − round(n · hit@k); число — ссылка в «Запросы» с фильтром miss_at. */
+/** Misses per repeat: n - round(n * hit@k); link the count to the miss_at query filter. */
 function MissesCard({ summary, name }: { summary: Summary; name: string }) {
   const t = useT();
   const grid = qualityGrid(summary, "doc");
@@ -209,7 +209,7 @@ function MissesCard({ summary, name }: { summary: Summary; name: string }) {
   );
 }
 
-/** Метрики до ragglet-16/21: ключи как есть, без переименования и графиков. */
+/** Display legacy metric keys unchanged, without charts. */
 function LegacyCard({ summary, keys, name }: { summary: Summary; keys: string[]; name: string }) {
   const t = useT();
   const many = repeatCount(summary) > 1;

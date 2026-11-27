@@ -12,13 +12,13 @@ from ragglet.config.scenario import ScenarioConfig
 from ragglet.core.issues import ValidationError
 from ragglet.storage.layout import StorageTarget, build_storage_layout
 
-CollectionKey = tuple[str, str]  # (нормализованный endpoint, коллекция)
+CollectionKey = tuple[str, str]  # (Normalized endpoint, collection).
 
 
 def targets_of(config: object) -> list[StorageTarget]:
     try:
         return build_storage_layout(config.storage).targets  # type: ignore[attr-defined]
-    except ValidationError:  # форма storage неверна: целей нет
+    except ValidationError:  # Invalid storage shape has no targets.
         return []
 
 
@@ -27,7 +27,7 @@ def collection_refs(config: object) -> list[CollectionRef]:
 
 
 def users(library: ConfigLibrary) -> dict[CollectionKey, list[str]]:
-    """Коллекция -> id сценариев (профилей) библиотеки, у которых она среди целей storage."""
+    """Map collections to library entries that reference them as storage targets."""
     found: dict[CollectionKey, list[str]] = defaultdict(list)
     for entry in library.list():
         if entry.config is not None:
@@ -41,7 +41,7 @@ def library_users(svc: Services) -> tuple[dict[CollectionKey, list[str]], dict[C
 
 
 def snapshot_yaml(snapshot: dict, **changes: object) -> str:
-    """Snapshot прогона как YAML сценария: с алиасами (async, а не async_enabled), как пишут руками."""
+    """Serialize a run snapshot as scenario YAML using public aliases, such as async."""
     data = ScenarioConfig.model_validate(snapshot).model_dump(by_alias=True)
     data.update(changes)
     return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)

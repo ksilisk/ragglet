@@ -1,7 +1,4 @@
-/**
- * Список коллекций коротко, как на артбордах: «chunks_v1_shard0, _shard1» — у следующих имён общий
- * с первым префикс до последнего «_» опускается.
- */
+/** Shorten collection lists by omitting the shared prefix through the final underscore after the first name. */
 export function compactNames(names: readonly string[]): string {
   const unique = [...new Set(names)];
   const [first, ...rest] = unique;

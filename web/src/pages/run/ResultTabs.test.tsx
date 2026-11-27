@@ -6,7 +6,7 @@ import { json, mockApi, renderRoutes } from "../../test/render";
 import RunPage from "./RunPage";
 import type { Summary } from "../../analysis/summary";
 
-// Вкладки результата на настоящем прогоне через API (s0_baseline_rag, 5 повторов по 100 запросов).
+// Result tabs use a real API run with five repeats of 100 queries.
 const ID = completed.id;
 const { summary, scenario_yaml, manifest, ...light } = completed;
 void manifest;
@@ -59,7 +59,7 @@ describe("вкладки результата", () => {
     serve("rows");
     renderRoutes(routes, `/runs/${ID}?tab=quality`);
     const table = await screen.findByRole("table", { name: "Метрика × k" });
-    expect(within(table).getAllByRole("row")).toHaveLength(1 + 4 + 1); // шапка, 4 метрики, «список короче k»
+    expect(within(table).getAllByRole("row")).toHaveLength(1 + 4 + 1); // Header, four metrics and short-list warning.
     await userEvent.click(within(table).getByRole("button", { name: "nDCG" }));
     expect(within(table).getAllByRole("row")).toHaveLength(1 + 4 + 5 + 1);
     const misses = screen.getByRole("table", { name: "Промахи при k" });
@@ -71,10 +71,10 @@ describe("вкладки результата", () => {
     const { calls } = serve("rows");
     renderRoutes(routes, `/runs/${ID}?tab=latency`);
     expect(await screen.findByLabelText("Распределение lat_total_ms")).toHaveAttribute("data-series", "5");
-    expect(screen.getByLabelText("Линия времени повтора")).toHaveAttribute("data-series", "2"); // ok и timeout
+    expect(screen.getByLabelText("Линия времени повтора")).toHaveAttribute("data-series", "2"); // ok and timeout.
     const table = screen.getByRole("table", { name: "Перцентили по стадиям" });
-    expect(within(table).getAllByRole("row")[1]).toHaveTextContent("500"); // embed завершён у всех 500 запросов
-    // per-query — только нужные колонки и одним запросом на повтор
+    expect(within(table).getAllByRole("row")[1]).toHaveTextContent("500"); // Embedding completed for all 500 queries.
+    // Fetch only requested per-query columns, once per repeat.
     const queries = calls.filter((c) => c.path.startsWith(`/v1/runs/${ID}/queries`));
     expect(queries).toHaveLength(5);
     expect(queries[0]!.path).toContain("fields=qid%2Ct_start_ms");
@@ -104,10 +104,10 @@ describe("вкладка «Условия»", () => {
     });
     renderRoutes(routes, `/runs/${ID}?tab=conditions`);
     expect(await screen.findByText("Окружение сборки индекса")).toBeInTheDocument();
-    expect(screen.getAllByText("≠ прогону")).toHaveLength(1); // commit сборки индекса
+    expect(screen.getAllByText("≠ прогону")).toHaveLength(1); // Index build commit.
     expect(screen.getByText("indexed_vectors = 0")).toBeInTheDocument();
     expect(screen.getByText(/HNSW не построен/)).toBeInTheDocument();
-    expect(screen.getByText("b5026a0e+a451b3b2")).toBeInTheDocument(); // составная ревизия BeIR коротко
+    expect(screen.getByText("b5026a0e+a451b3b2")).toBeInTheDocument(); // Short composite BEIR revision.
     await userEvent.click(screen.getByRole("button", { name: "JSON" }));
     expect(screen.getByText(/"corpus_sha256": "54ef7cf7/)).toBeInTheDocument();
   });

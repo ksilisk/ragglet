@@ -6,7 +6,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>ragglet</title>
     <script>
-      // тема и язык до загрузки приложения: без вспышки светлой темы (см. src/lib/theme.ts, src/i18n)
+      // apply theme and language before loading the app to avoid a light-theme flash
       try {
         var t = localStorage.getItem("ragglet.theme");
         if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;

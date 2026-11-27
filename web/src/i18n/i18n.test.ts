@@ -22,7 +22,7 @@ interface Literal {
   dynamic: boolean;
 }
 
-/** Строки и код без комментариев: достаточно, чтобы найти русский текст вне t()/msg(). */
+/** Extract literals and comment-free code to find Russian text outside t()/msg(). */
 function scan(source: string): { code: string; literals: Literal[] } {
   let code = "";
   const literals: Literal[] = [];
@@ -51,13 +51,13 @@ function scan(source: string): { code: string; literals: Literal[] } {
           continue;
         }
         if (c === "`" && source[j] === "$" && source[j + 1] === "{") dynamic = true;
-        if (c !== "`" && source[j] === "\n") break; // не строка (например, апостроф в JSX-тексте)
+        if (c !== "`" && source[j] === "\n") break; // Not a string, e.g. an apostrophe in JSX text.
         text += source[j];
         j += 1;
       }
       if (j < source.length && source[j] === c) {
         literals.push({ text, start, template: c === "`", dynamic });
-        code += c + c; // строка — пустая в коде, её текст в literals
+        code += c + c; // Remove the literal from code and collect its text separately.
         i = j + 1;
         continue;
       }

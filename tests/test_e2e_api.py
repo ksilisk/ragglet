@@ -1,10 +1,7 @@
-"""
-Сквозная проверка стенда через API (ragglet-35): настоящие `ProcessJobManager` и `FileRegistry`
-во временных каталогах, настоящий воркер и ядро. Индекс `demo` собирается через API во временную
-коллекцию, прогоны — сценарий `baseline_qdrant` по ней. Нужны Qdrant на localhost:6333, Redis на
-localhost:6379 и модель all-MiniLM-L6-v2 (скачается с Hub при первом запуске); без сервисов тесты
-пропускаются. Идут около трёх минут: каждый воркер импортирует torch и грузит модель.
-"""
+"""API integration with real jobs, registry, workers, and core in temporary directories.
+Build demo into a temporary collection and run baseline_qdrant against it.
+Requires Qdrant at localhost:6333, Redis at localhost:6379, and all-MiniLM-L6-v2
+(downloaded on first use). Tests skip without services. Each worker loads its own model."""
 from __future__ import annotations
 
 import importlib.machinery
@@ -54,12 +51,12 @@ pytestmark = [
 
 @dataclass
 class E2E:
-    """Стенд во временном каталоге: своя библиотека с временной коллекцией, свои прогоны и сборки."""
+    """Isolated library, collection, runs, and builds in a temporary directory."""
 
     root: Path
     collection: str
     settings: ServerSettings
-    build: dict = field(default_factory=dict)  # ответы сборки из фикстуры: их проверяет test_build_index
+    build: dict = field(default_factory=dict)  # Build responses checked by test_build_index.
 
     @property
     def scenario(self) -> str:
@@ -70,7 +67,7 @@ class E2E:
         return (self.settings.index_profiles_dir / "demo.yaml").read_text(encoding="utf-8")
 
     def app(self):
-        """Новый процесс сервера, как `ragglet serve`: пустой менеджер, реестр сканирует каталоги."""
+        """Restart with an empty manager and a registry that scans existing directories."""
         registry = FileRegistry(self.settings.artifacts_dir, self.settings.builds_dir)
         jobs = ProcessJobManager(registry, cancel_grace_s=5, builds_dir=self.settings.builds_dir)
         return create_app(self.settings, jobs=jobs, registry=registry)
@@ -86,7 +83,7 @@ def _with_collection(source: Path, target: Path, collection: str, **replace: str
 
 
 def _poll(get: Callable[[], dict], timeout: float = 300) -> tuple[dict, list[str]]:
-    """Опрос раз в 0,2 с до конца задачи; фазы — в том порядке, в каком их видел опрос."""
+    """Poll every 0.2 seconds until completion; preserve observed phase order."""
     deadline = time.monotonic() + timeout
     phases: list[str] = []
     while (body := get())["state"] in ACTIVE:
@@ -130,7 +127,7 @@ def e2e(tmp_path_factory) -> Iterator[E2E]:
         redis_url="redis://localhost:6379/0",
     )
     with pytest.MonkeyPatch.context() as mp:
-        mp.chdir(ROOT)  # относительный tests/fixtures/datasets/demo — как у сервера, запущенного из корня
+        mp.chdir(ROOT)  # Resolve the demo fixture path from the repository root.
         stand = E2E(root=root, collection=collection, settings=settings)
         try:
             with TestClient(stand.app()) as client:
@@ -141,7 +138,7 @@ def e2e(tmp_path_factory) -> Iterator[E2E]:
 
 
 def _build(stand: E2E, client: TestClient) -> None:
-    """Пункт 2: сборка индекса через API; ответы сохраняются, проверяет их test_build_index."""
+    """Build through the API and retain responses for test_build_index."""
     stand.build["check"] = client.post("/v1/builds", json={"profile": stand.profile, "dry_run": True})
     accepted = client.post("/v1/builds", json={"profile": stand.profile, "profile_id": "demo"})
     stand.build["accepted"] = accepted
@@ -211,12 +208,12 @@ def test_run_queue_cancel_and_results(e2e):
         tail = _json(client.get(f"/v1/runs/{a['id']}/log", params={"offset": log["next_offset"]}))
 
     run_dir = e2e.settings.artifacts_dir / a["id"]
-    # dry-run: отчёт preflight и план; испорченный конфиг — 422 с полем
+    # Dry-run returns the preflight report and plan; invalid config returns 422 with a field path.
     assert (check["dataset"]["queries"], check["plan"]["total"]) == (100, 200)
     assert check["index"]["index_profile_id"] == "demo"
     assert [(i["code"], i["path"]) for i in invalid["issues"]] == [("config.value_error", "metrics.quality.k")]
 
-    # очередь: A на стенде, B ждёт; B убрана из очереди
+    # A runs while B queues; cancel B before it starts.
     assert accepted.headers["location"] == f"/v1/runs/{a['id']}"
     assert (b["state"], b["position"]) == ("queued", 1)
     assert [(t["id"], t["state"], t["position"]) for t in tasks] == [
@@ -224,7 +221,7 @@ def test_run_queue_cancel_and_results(e2e):
     assert (cancelled["state"], cancelled["position"]) == ("cancelled", None)
     assert (again.status_code, again.json()["issues"][0]["code"]) == (409, "task.finished")
 
-    # A: фазы по порядку, итог, тяжёлые поля
+    # A: ordered phases, final state, and expanded fields.
     assert status["state"] == "completed", log["text"]
     assert phases[0] == "preparing" and "progress" in phases
     assert phases == [p for p in PHASES if p in phases]
@@ -238,19 +235,19 @@ def test_run_queue_cancel_and_results(e2e):
     assert f'collection: {e2e.collection}' in full["scenario_yaml"]
     assert (full["origin"], full["scenario_file"]) == ("api", "unchanged")
 
-    # список: колонки сводки у A, B отменена
+    # List: summary columns for A; cancelled state for B.
     assert listed[a["id"]]["state"] == "completed"
     assert listed[a["id"]]["ndcg"] == pytest.approx(aggregate["doc_ndcg@10_mean_mean_over_repeats"])
     assert None not in (listed[a["id"]]["p50_ms"], listed[a["id"]]["qps"], listed[a["id"]]["duration_s"])
     assert listed[b["id"]]["state"] == "cancelled"
 
-    # per-query и деталь запроса: оценки из датасета, тексты чанков из Qdrant
+    # Query details use dataset grades and Qdrant chunk text.
     assert (queries["repeats"], queries["total"]) == ([0, 1], 100)
     assert detail["grades"]["available"] and detail["texts"]["available"], detail
     assert detail["truth"] and all("grade" in t for t in detail["truth"])
     assert detail["results"][0]["text"]
 
-    # файлы как есть, zip, лог
+    # Raw files, ZIP, and log.
     assert "task.log" in artifacts and "task.json" not in artifacts and "summary.json" in artifacts
     assert summary.content == (run_dir / "summary.json").read_bytes()
     names = zipfile.ZipFile(io.BytesIO(archive.content)).namelist()
@@ -264,13 +261,13 @@ def test_cancel_running_run(e2e):
     with TestClient(e2e.app()) as client:
         run_id = _json(client.post("/v1/runs", json={"scenario": scenario}), 202)["id"]
         get = lambda: client.get(f"/v1/runs/{run_id}").json()  # noqa: E731
-        _wait_progress(get, above=100)  # первый повтор записан
+        _wait_progress(get, above=100)  # First repeat written.
         answer = _json(client.post(f"/v1/runs/{run_id}/cancel"))
         status, _ = _poll(get, timeout=30)
         summary = _json(client.get(f"/v1/runs/{run_id}", params={"include": "summary"}))["summary"]
 
     run_dir = e2e.settings.artifacts_dir / run_id
-    assert answer["state"] in ACTIVE + ("cancelled",)  # running, пока процесс не вышел
+    assert answer["state"] in ACTIVE + ("cancelled",)  # Still running until the process exits.
     assert status["state"] == "cancelled", (run_dir / "task.log").read_text()
     assert 100 < status["progress"]["done"] < status["progress"]["total"] == 500
     assert (run_dir / "scenario.snapshot.json").is_file()
@@ -284,7 +281,7 @@ def test_shutdown_during_run_marks_failed(e2e):
         running = _json(client.post("/v1/runs", json={"scenario": scenario}), 202)["id"]
         queued = _json(client.post("/v1/runs", json={"scenario": scenario}), 202)["id"]
         _wait_progress(lambda: client.get(f"/v1/runs/{running}").json(), above=0)
-    # выход из lifespan — штатная остановка сервера; дальше — новый сервер на тех же каталогах
+    # Exit lifespan to shut down, then restart against the same directories.
     with TestClient(e2e.app()) as client:
         first = _json(client.get(f"/v1/runs/{running}"))
         second = _json(client.get(f"/v1/runs/{queued}"))
@@ -309,7 +306,7 @@ def _alive(pid: int) -> bool:
 
 
 def test_server_crash_then_restart(e2e):
-    """`python -m ragglet.server` настоящим процессом, SIGKILL во время прогона, затем новый сервер."""
+    """Run the server in a real process, SIGKILL it during a run, then restart."""
     port = _free_port()
     env = os.environ | {
         "RAGGLET_PORT": str(port),
@@ -342,7 +339,7 @@ def test_server_crash_then_restart(e2e):
     run_dir = e2e.settings.artifacts_dir / run_id
     header = (run_dir / "task.log").read_text().splitlines()[0]
     worker = int(header.rsplit("pid ", 1)[1].rstrip(" ="))
-    deadline = time.monotonic() + 15  # сторожевой поток воркера: смена родителя → отмена, 12 с максимум
+    deadline = time.monotonic() + 15  # Worker watchdog cancels after reparenting, within 12 seconds.
     while _alive(worker):
         assert time.monotonic() < deadline, f"worker {worker} outlived the server"
         time.sleep(0.5)
@@ -355,7 +352,7 @@ def test_server_crash_then_restart(e2e):
         repeat = client.post(f"/v1/runs/{run_id}/cancel")
 
     assert (status["state"], status["error"]["type"]) == ("failed", "ServerRestart")
-    # последний прогресс воркера: итог, который записал его сторожевой поток
+    # Use the final progress saved by the watchdog.
     outcome = json.loads((run_dir / "result.json").read_text())
     assert outcome["state"] == "cancelled"
     assert status["progress"]["done"] == outcome["final_progress"]["done"] > 0
@@ -365,7 +362,7 @@ def test_server_crash_then_restart(e2e):
 
 
 def test_client_start_run_stop(e2e, monkeypatch, tmp_path, capsys):
-    """Клиент в корне (ragglet-37): start поднимает настоящий сервер, run идёт через API, stop его гасит."""
+    """CLI lifecycle: start the real server, run through the API, then stop."""
     loader = importlib.machinery.SourceFileLoader("ragglet_client", str(ROOT / "ragglet"))
     cli = importlib.util.module_from_spec(importlib.util.spec_from_loader("ragglet_client", loader))
     loader.exec_module(cli)
@@ -375,7 +372,7 @@ def test_client_start_run_stop(e2e, monkeypatch, tmp_path, capsys):
     }.items():
         monkeypatch.setenv(name, str(value))
     monkeypatch.delenv("RAGGLET_API_URL", raising=False)
-    monkeypatch.setattr(cli, "RESULTS", tmp_path)  # server.json и лог сервера — не в results/ репозитория
+    monkeypatch.setattr(cli, "RESULTS", tmp_path)  # Keep server state and logs outside repository results/.
     scenario = tmp_path / "scenario.yaml"
     scenario.write_text(e2e.scenario, encoding="utf-8")
 
@@ -405,7 +402,7 @@ def test_repeat_from_snapshot(e2e):
         assert _poll(lambda: client.get(f"/v1/runs/{first}").json())[0]["state"] == "completed"
         original = _json(client.get(f"/v1/runs/{first}", params={"include": "scenario"}))
 
-        # «Повторить»: snapshot содержимым и та же ссылка на библиотеку
+        # Repeat using snapshot content and the same library reference.
         repeat = {"scenario": original["scenario_yaml"], "scenario_id": original["scenario_id"]}
         second = _json(client.post("/v1/runs", json=repeat), 202)["id"]
         status, _ = _poll(lambda: client.get(f"/v1/runs/{second}").json())

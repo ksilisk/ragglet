@@ -1,8 +1,7 @@
 """
-Чтение per_query.repeat{r}.parquet|csv: фильтры, сортировка, страница и строка одного запроса.
-Колонки берутся по наличию: у старых поколений формата их меньше, ничего не пересчитывается.
-Сверху сервер добавляет только first_relevant_rank — позицию первого документа из truth_ids в
-final_doc_ids: ровно то условие, по которому считается doc_hit@k.
+Read per_query.repeat{r}.parquet/csv with filtering, sorting, pagination and query detail. Preserve
+available columns without recomputing legacy data. Add only first_relevant_rank: the first truth_ids
+document in final_doc_ids, matching doc_hit@k.
 """
 from __future__ import annotations
 
@@ -18,20 +17,20 @@ import pandas as pd
 
 from ragglet.registry.protocol import QueryFilter, QueryPage, RegistryError
 
-# в CSV списки записаны Python-repr: разбираем по набору колонок, а не по первой «[» — текст
-# запроса тоже может начинаться со скобки; parquet хранит настоящие списки
+# Parse CSV lists by column, not a leading '[': query text may also start with a bracket.
+# Parquet stores native lists.
 LIST_COLUMNS = (
     "truth_ids", "retrieved_ids", "retrieved_doc_ids", "reranked_ids", "context_ids", "final_ids",
     "final_doc_ids", "rerank_scores",
 )
-TEXT_COLUMNS = ("context_text", "prompt_text", "answer", "raw_generation_response")  # только в строке запроса
+TEXT_COLUMNS = ("context_text", "prompt_text", "answer", "raw_generation_response")  # Included only in query detail.
 STRING_COLUMNS = ("qid", "query", "outcome", "timeout_stage", "emb_cache", "ret_cache", "generation_error", "retrieval_status")
 RANK = "first_relevant_rank"
 FILE_NAME = re.compile(r"^per_query\.repeat(?P<repeat>\d+)\.(?P<ext>parquet|csv)$")
 
 
 def per_query_files(run_dir: Path) -> dict[int, Path]:
-    """Номер повтора -> файл; parquet, если он есть, иначе CSV."""
+    """Map repeat number to artifact, preferring parquet over CSV."""
     found: dict[int, Path] = {}
     for path in sorted(run_dir.glob("per_query.repeat*.*")):
         match = FILE_NAME.match(path.name)
@@ -48,7 +47,7 @@ def _as_list(value: Any) -> list[Any] | None:
         return None
     if isinstance(value, str):
         value = ast.literal_eval(value)
-    return list(value)  # массив parquet -> список
+    return list(value)  # Convert parquet arrays to lists.
 
 
 def first_relevant_rank(final_doc_ids: list[str] | None, truth_ids: list[str] | None) -> int | None:
@@ -58,11 +57,11 @@ def first_relevant_rank(final_doc_ids: list[str] | None, truth_ids: list[str] | 
 
 @lru_cache(maxsize=4)
 def _load(path: str, mtime_ns: int, size: int) -> pd.DataFrame:
-    """Разобранный файл; ключ кэша — путь, mtime и размер. Кадр после этого не меняется."""
+    """Cache parsed files by path, mtime and size; keep the returned frame immutable."""
     if path.endswith(".parquet"):
         df = pd.read_parquet(path)
     else:
-        df = pd.read_csv(path, dtype={column: str for column in STRING_COLUMNS})  # qid «0042» — не число 42
+        df = pd.read_csv(path, dtype={column: str for column in STRING_COLUMNS})  # Preserve qid "0042" as a string, not 42.
     for column in LIST_COLUMNS:
         if column in df.columns:
             df[column] = df[column].map(_as_list)
@@ -76,7 +75,7 @@ def load_per_query(path: Path) -> pd.DataFrame:
     try:
         stat = path.stat()
         return _load(str(path), stat.st_mtime_ns, stat.st_size)
-    except Exception as e:  # pyarrow, csv, literal_eval: файл ещё пишется или повреждён
+    except Exception as e:  # pyarrow, CSV or literal_eval errors indicate incomplete or corrupt artifacts.
         raise RegistryError(409, "run.file_unreadable", f"{path.name} is being written or damaged: {e}") from e
 
 
@@ -99,7 +98,7 @@ def _require(df: pd.DataFrame, column: str, param: str) -> pd.Series:
 
 
 def _records(df: pd.DataFrame) -> list[dict[str, Any]]:
-    """NaN -> null, массивы -> списки: так же, как их отдал бы JSON."""
+    """Normalize NaN to null and arrays to lists for JSON output."""
     return json.loads(df.to_json(orient="records", double_precision=15))
 
 
@@ -130,7 +129,7 @@ def query_page(run_dir: Path, f: QueryFilter) -> QueryPage:
             raise RegistryError(422, "request.sort", f"unknown sort column {key!r}; columns: {columns}", path="sort")
         out = out.sort_values(key, ascending=not f.sort.startswith("-"), na_position="last", kind="stable")
     if f.fields is not None:
-        # проекция после сортировки: сортировать можно и по колонке, которую не просили
+        # Project after sorting so sort columns need not be requested.
         columns = [c for c in columns if c in f.fields]
         out = out[columns]
     return QueryPage(
@@ -153,7 +152,7 @@ def query_row(run_dir: Path, repeat: int, qid: str) -> dict[str, Any] | None:
 
 
 def doc_of(chunk_id: str) -> str:
-    """Контракт сборки: chunk_id = «<doc_id>#<chunk_index>»."""
+    """Index contract: chunk_id = <doc_id>#<chunk_index>."""
     return chunk_id.rsplit("#", 1)[0]
 
 
@@ -163,7 +162,7 @@ def truth_docs(row: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def result_chunks(row: dict[str, Any], context_enabled: bool) -> list[dict[str, Any]]:
-    """Финальная выдача по чанкам; у прогонов без final_doc_ids (февраль, июнь) — пусто."""
+    """Return final chunks, or an empty list for legacy runs without final_doc_ids."""
     final_ids, final_doc_ids = row.get("final_ids"), row.get("final_doc_ids")
     if final_ids is None or final_doc_ids is None:
         return []

@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 Kind = Literal["data", "config", "env"]
 
-# класс различия задаёт секция; самый длинный префикс побеждает
+# Classify by section; the longest matching prefix wins.
 SECTIONS: dict[str, Kind] = {
     "scenario": "config",
     "dataset": "data",
@@ -18,7 +18,7 @@ SECTIONS: dict[str, Kind] = {
     "env": "env",
 }
 
-# описание и место хранения прогона, а не его настройка
+# Run labels and output locations do not affect the experiment.
 IGNORED = {"scenario.name", "scenario.description", "scenario.tags", "scenario.run.artifacts_dir",
            "scenario.run.artifacts_group"}
 
@@ -32,7 +32,7 @@ class Difference:
 
 
 def load_run(run_dir: Path) -> dict[str, Any]:
-    """scenario.snapshot и manifest одного прогона как одно дерево: {scenario, dataset, index, ...}."""
+    """Combine a run's scenario snapshot and manifest into one comparison tree."""
     snapshot = json.loads((run_dir / "scenario.snapshot.json").read_text(encoding="utf-8"))
     manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
     return {"scenario": snapshot, **manifest}
@@ -46,7 +46,7 @@ def section_kind(path: str) -> Kind:
 
 
 def _spread(values: list[Any], path: str) -> Iterator[tuple[str, tuple[Any, ...]]]:
-    """Спускаемся в ключ, только если у всех прогонов там словарь; иначе одно различие на этом пути."""
+    """Descend only when every run has a mapping at this key; otherwise report one difference."""
     if all(isinstance(v, dict) for v in values):
         for key in sorted(set().union(*values)):
             yield from _spread([v.get(key) for v in values], f"{path}.{key}" if path else key)
@@ -56,7 +56,7 @@ def _spread(values: list[Any], path: str) -> Iterator[tuple[str, tuple[Any, ...]
 
 @dataclass(frozen=True)
 class Spread:
-    """Различие N прогонов: значение каждого по порядку; None — ключа нет."""
+    """Values for one difference, in run order; None means the key is absent."""
 
     kind: Kind
     path: str
@@ -64,7 +64,7 @@ class Spread:
 
 
 def compare_trees(trees: Sequence[dict[str, Any]]) -> list[Spread]:
-    """Различия N деревьев {scenario, dataset, index, ...} — то же правило, что у compare_runs."""
+    """Compare N run trees using the same classification as compare_runs."""
     return [
         Spread(section_kind(path), path, values)
         for path, values in _spread(list(trees), "")
@@ -74,27 +74,27 @@ def compare_trees(trees: Sequence[dict[str, Any]]) -> list[Spread]:
 
 def compare_runs(a: Path, b: Path) -> list[Difference]:
     """
-    Различия двух прогонов с классом: data — quality несравнимы; env — часть разницы
-    может быть эффектом окружения; config — настройка RAG, то, что сравниваем.
+    Classify differences: data affects quality comparability, env may explain performance, and
+    config is the experimental variable.
     """
     return [Difference(s.kind, s.path, *s.values) for s in compare_trees([load_run(a), load_run(b)])]
 
 
-# окружение, от которого зависят задержки: машина, устройство, версии и состояние сервисов (ragglet-23)
+# Environment factors that affect latency: machine, device, service versions and state.
 LATENCY_ENV = ("env.system", "env.compute", "env.services")
 
 
 @dataclass(frozen=True)
 class Verdict:
-    quality_comparable: bool  # нет различий data
-    latency_comparable: bool  # нет различий env.system / env.compute / env.services
-    confounders: list[str]  # прочие различия env: commit, python, сборка индекса
+    quality_comparable: bool  # No data differences.
+    latency_comparable: bool  # No differences in env.system, env.compute or env.services.
+    confounders: list[str]  # Other environment differences: commit, Python and index build.
 
 
 def verdict(spreads: Sequence[Spread]) -> Verdict:
-    """Классы различий data/config/env для оценки сопоставимости (docs/ru/results.md)."""
+    """Assess comparability using data/config/env differences; see docs/en/results.md."""
     env = [s.path for s in spreads if s.kind == "env"]
-    # «env» целиком (у одного прогона секции нет) тоже накрывает system / compute / services
+    # A missing env section also counts as a system/compute/services difference.
     latency = [p for p in env if any(p == x or p.startswith(x + ".") or x.startswith(p + ".") for x in LATENCY_ENV)]
     return Verdict(
         quality_comparable=not any(s.kind == "data" for s in spreads),

@@ -1,4 +1,4 @@
-/* Страница задачи по артборду RunRunning: шаги фаз, полоса, лог, карточка условий. */
+/* Task phases, progress, log and conditions layout. */
 .head {
   display: flex;
   align-items: flex-start;

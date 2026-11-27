@@ -2,10 +2,7 @@ import { useState } from "react";
 import type { QualityMode } from "../charts/options/qualityByK";
 import { readPref, writePref } from "../lib/storage";
 
-/**
- * Вид графика «качество по k» — временный выбор на время ревью (решение 5): после выбора лишний
- * вариант и переключатель убираются.
- */
+/** Quality chart display mode. */
 const KEY = "ragglet.qualityChart";
 
 export function useQualityMode(): [QualityMode, (mode: QualityMode) => void] {

@@ -1,4 +1,4 @@
-"""Обогащение детали запроса: оценки и заголовки из датасета прогона, тексты чанков из Qdrant."""
+"""Query details: grades and titles from the run dataset, chunk text from Qdrant."""
 from __future__ import annotations
 
 import json
@@ -19,7 +19,7 @@ def stand(tmp_path, monkeypatch):
 
 @pytest.fixture
 def dataset(tmp_path):
-    """Копия demo с заголовками документов: в самом demo они пустые."""
+    """Copy demo with document titles; the original titles are empty."""
     root = tmp_path / "ds"
     shutil.copytree(DEMO, root)
     docs = [json.loads(line) for line in (root / "corpus.jsonl").read_text(encoding="utf-8").splitlines()]
@@ -51,9 +51,9 @@ def test_grades_titles_and_texts_when_sources_match(stand, dataset):
     assert body["truth"] == [{"doc_id": TA, "doc_rank": 1, "grade": 1, "title": f"Title {TA}"}]
     results = [(r["grade"], r["title"], r["text"]) for r in body["results"]]
     assert results == [
-        (1, f"Title {TA}", "RAG is retrieval plus generation"),  # пустой title в payload — заголовок из корпуса
-        (1, f"Title {TA}", None),  # чанка нет в коллекции
-        (0, "Payload title", "Evaluation protocols"),  # не релевантен: оценка 0
+        (1, f"Title {TA}", "RAG is retrieval plus generation"),  # Empty payload title falls back to the corpus.
+        (1, f"Title {TA}", None),  # Chunk absent from the collection.
+        (0, "Payload title", "Evaluation protocols"),  # Irrelevant documents have grade 0.
     ]
 
 
@@ -65,10 +65,10 @@ def test_changed_dataset_hides_grades_and_titles(stand, dataset):
                      encoding="utf-8")
     body = _detail(stand)
     assert body["grades"]["code"] == "dataset.changed"
-    assert (body["truth"][0]["grade"], body["truth"][0]["title"]) == (None, f"Title {TA}")  # корпус тот же
+    assert (body["truth"][0]["grade"], body["truth"][0]["title"]) == (None, f"Title {TA}")  # Corpus unchanged.
 
     (dataset / "corpus.jsonl").write_text((DEMO / "corpus.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
-    assert _detail(stand)["truth"][0]["title"] is None  # корпус другой — заголовков нет
+    assert _detail(stand)["truth"][0]["title"] is None  # Changed corpus cannot supply titles.
 
     shutil.rmtree(dataset)
     assert _detail(stand)["grades"]["code"] == "dataset.not_local"
@@ -82,7 +82,7 @@ def test_texts_follow_the_index_build(stand):
     body = _detail(stand)
     assert body["texts"]["code"] == "index.rebuilt" and "2026-11-02T09:00:00Z" in body["texts"]["message"]
     assert [r["text"] for r in body["results"]] == [None, None, None]
-    assert body["grades"]["available"]  # оценки — из датасета, не из индекса
+    assert body["grades"]["available"]  # Grades come from the dataset, not the index.
 
     stand.qdrant.collections[target] = collection(None)
     assert _codes(_detail(stand))[1] == "index.no_metadata"
@@ -98,13 +98,13 @@ def test_without_manifest_nothing_is_guessed(stand):
     body = _detail(stand)
 
     assert _codes(body) == ("run.no_manifest", "run.no_manifest")
-    assert [r["relevant"] for r in body["results"]] == [True, True, False]  # из truth_ids строки
+    assert [r["relevant"] for r in body["results"]] == [True, True, False]  # From the row truth_ids.
 
 
 def test_outdated_snapshot_has_no_texts(stand):
     run_dir = make_run_dir(stand.settings.artifacts_dir)
     snapshot = json.loads((run_dir / "scenario.snapshot.json").read_text(encoding="utf-8"))
-    snapshot["dataset"]["query_field"] = "question"  # поле старого поколения: текущая схема его не знает
+    snapshot["dataset"]["query_field"] = "question"  # Legacy field absent from the current schema.
     (run_dir / "scenario.snapshot.json").write_text(json.dumps(snapshot), encoding="utf-8")
 
     assert _codes(_detail(stand)) == (None, "run.snapshot_outdated")
@@ -116,4 +116,4 @@ def test_timeout_query_needs_no_index(stand):
 
     body = _detail(stand, "q007")
 
-    assert (body["results"], body["texts"]["available"]) == ([], True)  # выдачи нет — в Qdrant не ходим
+    assert (body["results"], body["texts"]["available"]) == ([], True)  # No results: do not query Qdrant.

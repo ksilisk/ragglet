@@ -1,4 +1,4 @@
-"""Запросы прогона: per-query parquet и CSV, фильтры, ранг первого релевантного, деталь запроса."""
+"""Per-query Parquet and CSV: filtering, first relevant rank, and query details."""
 from __future__ import annotations
 
 import pandas as pd
@@ -42,9 +42,9 @@ def test_parquet_and_csv_give_the_same_rows(stand):
     assert pq["columns"] == csv["columns"]
     detail = lambda run_id: stand.client.get(f"/v1/runs/{run_id}/queries/q001").json()  # noqa: E731
     pq_row, csv_row = detail("pq_20261024T180917Z"), detail("csv_20261024T180917Z")
-    # CSV не отличает пустую строку от пустого значения: пустой текст из CSV — null
+    # CSV cannot distinguish empty text from a missing value; both become null.
     assert (pq_row["row"].pop("answer"), csv_row["row"].pop("answer")) == ("", None)
-    assert pq_row == csv_row  # списки из repr и из parquet
+    assert pq_row == csv_row  # Lists parsed from repr and Parquet agree.
 
 
 def test_rows_are_scalars_with_nan_as_null_and_rank(stand):
@@ -53,9 +53,9 @@ def test_rows_are_scalars_with_nan_as_null_and_rank(stand):
     body = _page(stand)
 
     assert (body["repeat"], body["repeats"], body["total"]) == (0, [0, 1], 3)
-    assert body["source"] == "per_query.repeat0.parquet"  # parquet предпочтительнее CSV
+    assert body["source"] == "per_query.repeat0.parquet"  # Prefer Parquet over CSV.
     first, _, timeout = body["items"]
-    assert "final_ids" not in first and "context_text" not in first  # списки и тексты — в детали
+    assert "final_ids" not in first and "context_text" not in first  # Lists and long text belong in query details.
     assert "first_relevant_rank" in body["columns"]
     assert [item["first_relevant_rank"] for item in body["items"]] == [1, 2, None]
     assert (first["timeout_stage"], first["lat_generation_ms"]) == (None, None)
@@ -82,12 +82,12 @@ def test_filters_sort_and_pages(stand):
     make_run_dir(stand.settings.artifacts_dir)
 
     assert _qids(_page(stand, outcome="timeout")) == ["q007"]
-    assert _qids(_page(stand, miss_at=1)) == ["q003", "q007"]  # то же, что doc_hit@1 = 0
+    assert _qids(_page(stand, miss_at=1)) == ["q003", "q007"]  # Equivalent to doc_hit@1 = 0.
     assert _qids(_page(stand, miss_at=3)) == ["q007"]
     assert _qids(_page(stand, min_total_ms=300)) == ["q003", "q007"]
     assert _qids(_page(stand, q="FAILURE")) == ["q003"]
-    assert _qids(_page(stand, q="[demo]")) == ["q007"]  # текст со скобкой остался текстом
-    assert _qids(_page(stand, sort="-first_relevant_rank")) == ["q003", "q001", "q007"]  # null в конце
+    assert _qids(_page(stand, q="[demo]")) == ["q007"]  # Bracketed text remains literal.
+    assert _qids(_page(stand, sort="-first_relevant_rank")) == ["q003", "q001", "q007"]  # Nulls sort last.
     assert _qids(_page(stand, sort="-lat_total_ms")) == ["q007", "q003", "q001"]
     page = _page(stand, sort="lat_total_ms", offset=1, limit=1)
     assert (page["total"], _qids(page)) == (3, ["q003"])
@@ -119,7 +119,7 @@ def test_older_format_has_fewer_columns(stand):
 
 
 def test_missing_and_unreadable_files(stand):
-    run_id = stand.client.post("/v1/runs", json={"scenario": scenario_yaml()}).json()["id"]  # в очереди
+    run_id = stand.client.post("/v1/runs", json={"scenario": scenario_yaml()}).json()["id"]
     assert _problem(stand, f"/v1/runs/{run_id}/queries")[:2] == (404, "run.no_per_query")
     assert _problem(stand, "/v1/runs/nope_20261024T180917Z/queries")[:2] == (404, "run.not_found")
 
@@ -139,7 +139,7 @@ def test_query_detail_from_the_row(stand):
     assert [(t["doc_id"], t["doc_rank"]) for t in body["truth"]] == [(ta, 1)]
     assert [(r["rank"], r["doc_rank"], r["relevant"], r["rerank_score"], r["in_context"]) for r in body["results"]] == [
         (1, 1, True, 0.9, True),
-        (2, 1, True, 0.8, True),  # второй чанк того же документа: doc-ранг тот же
+        (2, 1, True, 0.8, True),  # A second chunk of the same document keeps its document rank.
         (3, 2, False, 0.1, False),
     ]
     assert body["results"][2]["doc_id"] == "rag_evaluation_overview_metrics_and_protocols"
@@ -157,11 +157,11 @@ def test_fields_project_columns_for_charts(stand):
 
     body = _page(stand, fields="qid, lat_total_ms,outcome,first_relevant_rank,nope", sort="-lat_total_ms", limit=5000)
 
-    assert body["columns"] == ["qid", "lat_total_ms", "outcome", "first_relevant_rank"]  # nope пропущен
+    assert body["columns"] == ["qid", "lat_total_ms", "outcome", "first_relevant_rank"]  # Ignore the unknown column.
     assert all(set(item) == set(body["columns"]) for item in body["items"])
     totals = [item["lat_total_ms"] for item in body["items"]]
     assert totals == sorted(totals, reverse=True)
-    # сортировать можно по колонке, которой нет в проекции
+    # Sorting may use a column omitted from the projection.
     assert _page(stand, fields="qid", sort="t_start_ms")["columns"] == ["qid"]
     assert stand.client.get(f"/v1/runs/{RUN_ID}/queries", params={"limit": 5001}).status_code == 422
 

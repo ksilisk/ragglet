@@ -1,4 +1,4 @@
-"""Фильтры, сортировка и колонки сводки списков прогонов и сборок: всё в памяти."""
+"""In-memory filters, sorting and summary columns for run/build listings."""
 from __future__ import annotations
 
 import math
@@ -8,7 +8,7 @@ from typing import Any
 
 from ragglet.registry.protocol import BuildQuery, BuildRecord, Page, RunMetrics, RunQuery, RunRecord
 
-# колонка списка -> ключ RunMetrics.means; {k} — из RunQuery.k
+# List column to RunMetrics.means key; substitute k from RunQuery.k.
 SUMMARY_COLUMNS = {
     "ndcg": "doc_ndcg@{k}_mean",
     "recall": "doc_recall@{k}_mean",
@@ -27,7 +27,7 @@ MEAN_SUFFIX = "_mean_over_repeats"
 
 
 def run_metrics(aggregate: dict[str, Any]) -> RunMetrics:
-    """Средние по повторам из summary.aggregate.json; колонки старых поколений — как есть."""
+    """Read repeat means from summary.aggregate.json, preserving legacy columns."""
     means = {
         key.removesuffix(MEAN_SUFFIX): float(value)
         for key, value in aggregate.items()
@@ -50,13 +50,13 @@ def duration_s(record: RunRecord | BuildRecord) -> float | None:
 
 
 def run_tags(record: RunRecord) -> list[str]:
-    """Теги записи и сценария, без повторов."""
+    """Return unique tags from the record and scenario."""
     scenario_tags = record.scenario.get("tags") or []
     return list(dict.fromkeys([*record.tags, *(str(tag) for tag in scenario_tags)]))
 
 
 def dataset_matches(label: str, wanted: str) -> bool:
-    """`hf:BeIR/nfcorpus` совпадает с любой ревизией, `hf:BeIR/nfcorpus@…` — только с этой."""
+    """hf:BeIR/nfcorpus matches any revision; appending @revision requires that exact revision."""
     return label == wanted or label.startswith(wanted + "@")
 
 
@@ -85,7 +85,7 @@ def _run_matches(r: RunRecord, q: RunQuery) -> bool:
 
 
 def _sorted[T](items: list[T], sort: str, key_of: Callable[[T, str], Any], when: Callable[[T], datetime]) -> list[T]:
-    """По ключу, `-` — по убыванию; null всегда в конце; при равенстве — новые выше."""
+    """Sort by key (- for descending), keeping nulls last and newer records first on ties."""
     descending, key = sort.startswith("-"), sort.removeprefix("-")
     items = sorted(items, key=when, reverse=True)
     present = [item for item in items if key_of(item, key) is not None]

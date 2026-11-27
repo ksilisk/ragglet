@@ -16,7 +16,7 @@ import { Card, Empty } from "../../ui/Layout";
 import { Segmented } from "../../ui/Segmented";
 import r from "./results.module.css";
 
-/** Карточки графиков, общие для «Обзора» и вкладок «Качество» и «Задержки». */
+/** Shared chart cards for overview, quality and latency tabs. */
 
 export function QualityModeToggle({ mode, onChange }: { mode: QualityMode; onChange: (mode: QualityMode) => void }) {
   const t = useT();
@@ -33,7 +33,7 @@ export function QualityModeToggle({ mode, onChange }: { mode: QualityMode; onCha
   );
 }
 
-/** «Качество по k»: серия на метрику, усы — std по повторам. */
+/** One quality series per metric, with repeat standard deviation error bars. */
 export function QualityCard({ summary, level, name, title, aside }: { summary: Summary; level: Level; name: string; title?: string; aside?: ReactNode }) {
   const t = useT();
   const exp = useRef<ChartExport>(null);
@@ -74,7 +74,7 @@ export function QualityCard({ summary, level, name, title, aside }: { summary: S
   );
 }
 
-/** «Задержки по стадиям»: полоса p50, таблица перцентилей, таймауты по стадиям. */
+/** Stage p50 bars, percentile table and stage timeout counts. */
 export function StageCard({ summary, facts, name }: { summary: Summary; facts: SnapshotFacts; name: string }) {
   const t = useT();
   const exp = useRef<ChartExport>(null);

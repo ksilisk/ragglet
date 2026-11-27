@@ -37,8 +37,8 @@ class TimeoutsConfig(BaseModel):
 
 class LoadConfig(BaseModel):
     """
-    `type` выбирает модель нагрузки из LOAD_MODELS, остальные поля — её параметры.
-    Параметры проверяет сама модель; в snapshot попадают вместе с дефолтами.
+    type selects a LOAD_MODELS entry; remaining fields are model parameters. The model validates
+    them and includes defaults in the snapshot.
     """
     model_config = ConfigDict(extra="allow")
 
@@ -151,10 +151,7 @@ class RetrievalMergeConfig(BaseModel):
 
 
 class RetrievalConfig(BaseModel):
-    """
-    Note: YAML uses field name `async`, but in Python it's reserved.
-    We store it as `async_enabled` with alias="async".
-    """
+    """YAML uses async; Python stores the reserved name as async_enabled."""
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     strategy: Literal["single", "fanout_merge", "cascade"] = "single"
@@ -173,7 +170,7 @@ class RetrievalConfig(BaseModel):
     @field_validator("sources")
     @classmethod
     def _sources_required_for_fanout(cls, v: list[RetrievalSourceConfig], info):
-        # For fanout_merge/cascade we expect >=1 sources; for single we allow empty => implicit default source.
+        # fanout_merge/cascade require sources; single allows an implicit default source.
         strategy = info.data.get("strategy", "single")
         if strategy != "single" and len(v) == 0:
             raise ValueError("retrieval.sources must be provided when strategy != 'single'")
@@ -205,7 +202,7 @@ class RerankConfig(BaseModel):
     enabled: bool = False
     provider: Literal["cross_encoder", "noop"] = "cross_encoder"
     model: str | None = None
-    revision: str | None = None  # коммит модели на HF; без него — текущий main
+    revision: str | None = None  # HF model commit; defaults to current main.
     input_top_k: int = 30
     output_top_n: int = 10
 
@@ -258,8 +255,8 @@ class CacheEmbeddingConfig(BaseModel):
 
     type: Literal["redis"] = "redis"
     endpoint: str
-    ttl_seconds: int = Field(86400, ge=1)  # Redis не принимает SET с EX 0
-    # общий кэш для прогонов с тем же namespace; без него у прогона свои ключи
+    ttl_seconds: int = Field(86400, ge=1)  # Redis rejects SET with EX 0.
+    # Share keys across runs with this namespace; otherwise keys belong to one run.
     namespace: str | None = Field(None, min_length=1)
 
 
@@ -286,9 +283,8 @@ class CacheConfig(BaseModel):
 
 class MetricsQualityConfig(BaseModel):
     """
-    Каждая метрика уровня считается для каждого k из `k`.
-    doc — уникальные документы (как в BEIR); chunk — уникальные чанки финального списка,
-    релевантность наследуется от документа. chunk-level по умолчанию выключен.
+    Compute each metric at every k. Document metrics use unique documents; chunk metrics use unique
+    final chunks with document relevance. Chunk metrics are disabled by default.
     """
     model_config = ConfigDict(extra="forbid")
 
@@ -352,9 +348,7 @@ class MetricsConfig(BaseModel):
 # -----------------------
 
 class ScenarioConfig(BaseModel):
-    """
-    Final Scenario schema (v1).
-    """
+    """Scenario schema, version 1."""
     model_config = ConfigDict(extra="forbid")
 
     version: int = 1
@@ -388,7 +382,7 @@ class ScenarioConfig(BaseModel):
 
     @model_validator(mode="after")
     def _shared_cache_single_repeat(self) -> ScenarioConfig:
-        # общий кэш не чистится между повторами: повтор 1 увидел бы записи повтора 0
+        # A shared cache persists across repeats, so later repeats would see earlier writes.
         emb = self.cache.embedding
         if self.cache.enabled and emb is not None and emb.namespace is not None and self.run.repeats > 1:
             raise FieldError(
@@ -400,7 +394,7 @@ class ScenarioConfig(BaseModel):
 
     @model_validator(mode="after")
     def _quality_k_within_final_depth(self) -> ScenarioConfig:
-        # иначе @k тихо считается по более короткому списку
+        # Prevent @k from silently using a shorter result list.
         depth, source = self.retrieval.top_k, "retrieval.top_k"
         if self.rerank.enabled:
             for value, name in (

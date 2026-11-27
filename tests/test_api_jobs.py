@@ -1,4 +1,4 @@
-"""API целиком с ProcessJobManager и фиктивным воркером: прогон и сборка доходят до completed."""
+"""API with ProcessJobManager and a fake worker: runs and builds reach completed."""
 from __future__ import annotations
 
 import sys
@@ -30,14 +30,14 @@ def poll(client: TestClient, url: str, timeout: float = 10.0) -> dict:
 def test_run_and_build_complete_through_the_api(tmp_path, monkeypatch, group):
     stand = make_stand(tmp_path, monkeypatch, builds_dir=tmp_path / "builds")
     jobs = ProcessJobManager(stand.registry, cancel_grace_s=0.5, command=[sys.executable, str(FAKE)],
-                             builds_dir=stand.settings.builds_dir)  # как в `ragglet serve`
+                             builds_dir=stand.settings.builds_dir)  # Matches the server setup.
     app = create_app(stand.settings, jobs=jobs, registry=stand.registry)
 
-    with TestClient(app) as client:  # lifespan входит в менеджер
+    with TestClient(app) as client:  # Lifespan enters the manager context.
         run = client.post("/v1/runs", json={"scenario": scenario_yaml("demo_run", run={"repeats": 2, "artifacts_group": group})})
         build = client.post("/v1/builds", json={"profile": profile_yaml("demo_build")})
         assert (run.status_code, build.status_code) == (202, 202)
-        assert run.json()["state"] == "running"  # стенд был свободен
+        assert run.json()["state"] == "running"  # The stand was idle.
         assert build.json()["position"] == 1
 
         run_status = poll(client, run.headers["location"])
@@ -54,5 +54,5 @@ def test_run_and_build_complete_through_the_api(tmp_path, monkeypatch, group):
     assert tasks == []
     run_dir = stand.settings.artifacts_dir / group / run.json()["id"] if group else stand.settings.artifacts_dir / run.json()["id"]
     assert files.read_outcome(run_dir).state.value == "completed"
-    build_dir = stand.settings.builds_dir / build.json()["id"]  # заглушка реестра каталога сборке не даёт
+    build_dir = stand.settings.builds_dir / build.json()["id"]  # The registry stub does not allocate a build directory.
     assert files.read_outcome(build_dir).result == {"documents": 3}

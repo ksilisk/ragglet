@@ -25,7 +25,7 @@ import s from "../task/task.module.css";
 
 type TabId = "result" | "log" | "profile";
 
-/** Страница сборки — младшая сестра страницы прогона (ragglet-15): состояние, фазы, лог, результат, ошибка. */
+/** Build status, phases, log, result and errors. */
 export default function BuildPage() {
   const t = useT();
   const { id = "" } = useParams();

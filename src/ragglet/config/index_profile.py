@@ -19,8 +19,8 @@ def _load_yaml(path: Path) -> dict[str, Any]:
 
 class ChunkingConfig(BaseModel):
     """
-    method="none": документ индексируется целиком одной точкой (стандартная BEIR-постановка).
-    chunk_size/chunk_overlap для него запрещены, для "recursive" по умолчанию 800/120.
+    method="none" indexes each document as one point (BEIR) and forbids chunk_size/chunk_overlap.
+    "recursive" defaults to 800/120.
     """
     model_config = ConfigDict(extra="forbid")
 
@@ -50,7 +50,7 @@ class EmbeddingConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     model: str
-    revision: str | None = None  # коммит модели на HF; без него — текущий main
+    revision: str | None = None  # HF model commit; defaults to current main.
     normalize: bool = True
     batch_size: int = 64
 

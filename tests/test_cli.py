@@ -1,8 +1,4 @@
-"""
-Клиент стенда в корне репозитория (ragglet-37) против настоящих роутеров: `create_app` с
-заглушками менеджера задач и реестра под uvicorn в потоке, клиент ходит по HTTP своим urllib.
-`sleep` клиента подменяется сценарием, который на каждом тике двигает заглушку менеджера.
-"""
+"""Root CLI against real HTTP routes using stub jobs and registry under uvicorn. Replace client sleep with steps that advance the stub manager."""
 from __future__ import annotations
 
 import ast
@@ -31,7 +27,7 @@ CLIENT = ROOT / "ragglet"
 
 
 def _load_client():
-    loader = importlib.machinery.SourceFileLoader("ragglet_client", str(CLIENT))  # без .py: загрузчик явно
+    loader = importlib.machinery.SourceFileLoader("ragglet_client", str(CLIENT))  # The extensionless client needs an explicit loader.
     module = importlib.util.module_from_spec(importlib.util.spec_from_loader("ragglet_client", loader))
     loader.exec_module(module)
     return module
@@ -52,7 +48,7 @@ class Live:
         return code, captured.out, captured.err
 
     def ref(self) -> TaskRef:
-        """Единственная задача заглушки — та, которую поставил клиент."""
+        """The stub contains only the task submitted by the client."""
         (ref,) = self.stand.jobs._tasks
         return ref
 
@@ -71,14 +67,14 @@ def live(tmp_path, monkeypatch, capsys) -> Iterator[Live]:
         assert time.monotonic() < deadline, "uvicorn did not start"
         time.sleep(0.01)
     port = server.servers[0].sockets[0].getsockname()[1]
-    monkeypatch.setattr(cli, "die_by_sigint", lambda: 130)  # выход сигналом убил бы pytest
+    monkeypatch.setattr(cli, "die_by_sigint", lambda: 130)  # A real signal exit would kill pytest.
     yield Live(stand, f"http://127.0.0.1:{port}", capsys)
     server.should_exit = True
     thread.join(10)
 
 
 def ticks(monkeypatch, *actions: Callable[[], object]) -> list[Callable[[], object]]:
-    """Подменяет sleep клиента: каждый тик выполняет следующее действие над заглушкой."""
+    """Replace client sleep: each tick performs the next action on the stub."""
     pending = list(actions)
 
     def fake_sleep(_seconds: float) -> None:
@@ -108,9 +104,7 @@ def _write_summary(live: Live) -> None:
     (run_dir / "summary.aggregate.csv").write_text("scenario,repeats\ndemo_run,2\n", encoding="utf-8")
 
 
-# -----------------------
-# Клиент — один файл на stdlib, Python 3.9
-# -----------------------
+# Standalone stdlib client, Python 3.9
 
 
 def test_client_is_stdlib_only_and_parses_as_python39():
@@ -139,8 +133,8 @@ def test_no_arguments_prints_help_with_groups(capsys):
 
     assert "stand:\n  start " in printed and "results:\n  runs " in printed
     assert "scenarios  the scenario library on the server: list, show, edit, new, check, delete" in printed
-    assert "start the stand" in printed and printed.count("start the stand") == 1  # без плоского списка argparse
-    assert "\033[" not in printed  # не терминал — без цвета
+    assert "start the stand" in printed and printed.count("start the stand") == 1  # No flat argparse command list.
+    assert "\033[" not in printed  # No color outside a terminal.
 
 
 def test_help_colors_keep_the_columns(monkeypatch):
@@ -148,7 +142,7 @@ def test_help_colors_keep_the_columns(monkeypatch):
     listing = cli.build_parser().description
 
     assert "<1>stand:</>" in listing
-    assert "  <36>run</>        run a scenario" in listing  # ширина колонки — по имени без кода цвета
+    assert "  <36>run</>        run a scenario" in listing  # Column width excludes color escape codes.
 
 
 def test_every_command_is_in_exactly_one_help_group():
@@ -157,9 +151,7 @@ def test_every_command_is_in_exactly_one_help_group():
     assert sorted(grouped) == sorted(commands.choices)
 
 
-# -----------------------
-# run и build: dry-run, 422
-# -----------------------
+# run and build: dry-run and validation errors
 
 
 def test_dry_run_prints_preflight_report(live, tmp_path):
@@ -222,7 +214,7 @@ def test_library_id_sends_the_reference(live, tmp_path):
 
     assert code == 0, err
     assert anyio.run(live.stand.registry.get_run, out.strip()).scenario_id == "demo_run"
-    live("run", str(_file(tmp_path, scenario_yaml())), "--no-wait")  # из файла — без ссылки
+    live("run", str(_file(tmp_path, scenario_yaml())), "--no-wait")  # File input has no library reference.
     refs = {r.scenario_id for r in anyio.run(live.stand.registry.list_runs, RunQuery()).items}
     assert refs == {"demo_run", None}
 
@@ -234,9 +226,7 @@ def test_unknown_file_or_id(live):
     assert "no such file and no such scenario" in err
 
 
-# -----------------------
-# Ожидание задачи
-# -----------------------
+# Task polling
 
 
 def test_run_waits_through_phases_and_prints_summary(live, tmp_path, monkeypatch):
@@ -305,7 +295,7 @@ def test_ctrl_c_cancels_the_task(live, tmp_path, monkeypatch):
 
     code, _, err = live("run", str(_file(tmp_path, scenario_yaml())))
 
-    assert code == 130  # die_by_sigint подменён
+    assert code == 130  # die_by_sigint is stubbed.
     assert live.stand.jobs._tasks[live.ref()].cancel_requested
     assert "Cancelling" in err and "Cancelled" in err
 
@@ -318,9 +308,7 @@ def test_no_wait_prints_only_the_id(live, tmp_path):
     assert live.stand.jobs._tasks[live.ref()].status.state is TaskState.QUEUED
 
 
-# -----------------------
-# cancel, log, queue; адрес и недоступный сервер
-# -----------------------
+# cancel, log, queue; API addresses and unreachable servers
 
 
 def test_cancel_log_and_queue(live, tmp_path, monkeypatch):
@@ -335,7 +323,7 @@ def test_cancel_log_and_queue(live, tmp_path, monkeypatch):
     assert first in out.splitlines()[1] and second in out.splitlines()[2]
 
     assert live("cancel", second)[0:2] == (0, "Cancelled\n")
-    assert live("cancel", second)[0] == 1  # уже не активна
+    assert live("cancel", second)[0] == 1  # No longer active.
 
     ticks(monkeypatch, lambda: (live.stand.jobs.append_log(ref, "done\n"), anyio.run(
         live.stand.jobs.finish, ref, TaskState.COMPLETED)))
@@ -348,7 +336,7 @@ def test_unreachable_server_is_code_3(capsys):
 
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]  # порт свободен после закрытия
+        port = s.getsockname()[1]  # Port released after shutdown.
 
     code = cli.main(["--api", f"http://127.0.0.1:{port}", "queue"])
 
@@ -376,9 +364,7 @@ def test_address_order(monkeypatch, tmp_path):
     assert cli.api_url(parse(["queue", "--api", "http://flag:2"])) == "http://flag:2"
 
 
-# -----------------------
-# Стенд: start, stop, status — с крошечным stdlib-сервером вместо ragglet.server
-# -----------------------
+# start, stop, status with a minimal stdlib server
 
 STUB = """
 import json, sys
@@ -418,14 +404,14 @@ def _free_port() -> int:
 
 @pytest.fixture
 def stub(tmp_path, monkeypatch):
-    """start поднимает заглушку сервера; окружение и Docker не трогаются."""
+    """Start a stub server without changing the environment or Docker."""
     script = tmp_path / "stub_server.py"
     script.write_text(STUB, encoding="utf-8")
     tasks = tmp_path / "tasks.json"
     tasks.write_text("[]", encoding="utf-8")
     monkeypatch.setattr(cli, "RESULTS", tmp_path / "results")
     monkeypatch.setattr(cli, "prepare_env", lambda: sys.executable)
-    monkeypatch.setattr(cli, "prepare_ui", lambda: None)  # настоящий web/ здесь не собираем
+    monkeypatch.setattr(cli, "prepare_ui", lambda: None)  # Do not build the real UI.
     monkeypatch.setattr(cli, "server_command", lambda python, host, port: [python, str(script), str(port), str(tasks)])
     monkeypatch.delenv("RAGGLET_API_URL", raising=False)
     yield tasks
@@ -445,14 +431,14 @@ def test_start_status_stop(stub, monkeypatch, capsys):
     pid = cli.read_state()["pid"]
     assert cli.alive(pid)
 
-    assert cli.main(["start", "--port", str(port), "--no-services"]) == 0  # повторный — не падает
+    assert cli.main(["start", "--port", str(port), "--no-services"]) == 0  # Repeated start is safe.
     assert "already running" in capsys.readouterr().out
-    assert cli.main(["status"]) == 0  # адрес из server.json
+    assert cli.main(["status"]) == 0  # Address from server.json.
     assert f"server: http://127.0.0.1:{port}, pid {pid}" in capsys.readouterr().out
 
     stub.write_text(json.dumps([{"kind": "run", "id": "demo_run_x", "state": "running"}]), encoding="utf-8")
     monkeypatch.setattr(cli, "confirm", lambda question: False)
-    assert cli.main(["stop"]) == 1  # активная задача, не подтвердили
+    assert cli.main(["stop"]) == 1  # An active task blocks unconfirmed shutdown.
     assert cli.alive(pid)
 
     monkeypatch.setattr(cli, "confirm", lambda question: True)
@@ -462,12 +448,12 @@ def test_start_status_stop(stub, monkeypatch, capsys):
     assert cli.main(["status", "--api", f"http://127.0.0.1:{port}"]) == 3
 
 
-@pytest.mark.parametrize("setup", ["standard", "external", "custom"])
+@pytest.mark.parametrize("setup", ["standard", "external", "custom", "old-relative", "old-absolute", "legacy"])
 def test_docker_lifecycle(stub, monkeypatch, capsys, setup):
     """Compose is stubbed, the launcher still owns readiness, task protection and service selection."""
     external_services = setup == "external"
     dependencies = ["qdrant-shard-0", "qdrant-shard-1", "redis"] if setup == "custom" else ["qdrant", "redis"]
-    custom_files = cli.os.pathsep.join(["docker/docker-compose.yaml", "/tmp/custom-compose.yaml"])
+    custom_files = cli.os.pathsep.join(["compose.yaml", "/tmp/custom-compose.yaml"])
     monkeypatch.delenv("COMPOSE_FILE", raising=False)
     if setup == "custom":
         monkeypatch.setenv("COMPOSE_FILE", custom_files)
@@ -515,6 +501,15 @@ def test_docker_lifecycle(stub, monkeypatch, capsys, setup):
     if external_services:
         args += ["--no-services"]
     assert cli.main(args) == 0
+    if setup in {"old-relative", "old-absolute", "legacy"}:
+        state = cli.read_state()
+        if setup == "legacy":
+            del state["files"]
+            state["services"] = True
+        else:
+            old_path = cli.Path("docker/docker-compose.yaml")
+            state["files"] = [str(cli.ROOT / old_path) if setup == "old-absolute" else str(old_path)]
+        cli.write_state(state)
     assert cli.read_state()["project"] == "saved-project"
     assert cli.main(args) == 0
     assert sum("up" in cmd for cmd in commands) == 1
@@ -535,6 +530,7 @@ def test_docker_lifecycle(stub, monkeypatch, capsys, setup):
     tasks.clear()
     assert cli.main(["stop"] + (["--services"] if external_services else [])) == 0
     assert commands[-1][-2:] == ["stop", "ragglet"]
+    assert commands[-1][2:4] == ["-f", "compose.yaml"]
     if not external_services:
         monkeypatch.setenv("COMPOSE_PROJECT_NAME", "another-project")
         assert cli.main(["stop", "--services"]) == 0
@@ -567,7 +563,7 @@ def test_start_without_docker_prints_the_compose_command(stub, monkeypatch, caps
     monkeypatch.setattr(cli.shutil, "which", lambda name: None)
 
     assert cli.main(["start", "--port", str(_free_port())]) == 1
-    assert "docker compose -f docker/docker-compose.yaml --profile qdrant up -d qdrant redis" in (
+    assert "docker compose -f compose.yaml --profile qdrant up -d qdrant redis" in (
         capsys.readouterr().err)
 
 
@@ -583,14 +579,12 @@ def test_start_builds_ui_unless_no_ui(stub, monkeypatch, capsys):
     assert calls == ["ui"]
 
 
-# -----------------------
-# Сборка UI в start (ragglet-31)
-# -----------------------
+# UI build during startup
 
 
 @pytest.fixture
 def web(tmp_path, monkeypatch):
-    """Каталог web/ с исходниками; npm и node — заглушки: `ci` ставит node_modules, `run build` пишет dist."""
+    """Source tree with fake npm/node: ci creates node_modules; run build writes dist."""
     root = tmp_path / "web"
     (root / "src").mkdir(parents=True)
     for name in ("package.json", "package-lock.json", "index.html", "src/main.tsx"):
@@ -621,7 +615,7 @@ def web(tmp_path, monkeypatch):
 
 
 def _age(path: Path, seconds: float) -> None:
-    """mtime в прошлое: порядок «исходники ↔ сборка» не зависит от точности часов ФС."""
+    """Backdate mtime to make source/build ordering independent of filesystem clock precision."""
     stamp = time.time() - seconds
     import os
 
@@ -639,13 +633,13 @@ def test_ui_built_once_and_rebuilt_when_sources_change(web, capsys):
     assert cli.server_env()["RAGGLET_UI_DIR"] == str(root / "dist")
 
     steps.clear()
-    cli.prepare_ui()  # сборка свежее исходников — ничего не делаем
+    cli.prepare_ui()  # Build is newer than sources.
     assert steps == []
 
-    _age(root / "dist" / "index.html", 100)  # записи в один тик ФС могут иметь одинаковый mtime
-    (root / "src" / "main.tsx").write_text("changed", encoding="utf-8")  # правка после сборки
+    _age(root / "dist" / "index.html", 100)  # Writes within one filesystem tick may share mtime.
+    (root / "src" / "main.tsx").write_text("changed", encoding="utf-8")  # Source changed after the build.
     cli.prepare_ui()
-    assert steps == [["run", "build"]]  # пакеты на месте: только сборка
+    assert steps == [["run", "build"]]  # Dependencies present: only rebuild.
     assert "Rebuilding the web UI, log:" in capsys.readouterr().err
 
 
@@ -654,7 +648,7 @@ def test_ui_reinstalls_packages_after_lockfile_change(web):
     cli.prepare_ui()
     _age(root / "dist" / "index.html", 100)
     _age(root / "node_modules" / ".package-lock.json", 100)
-    (root / "package-lock.json").write_text('{"v": 2}', encoding="utf-8")  # git pull с новыми зависимостями
+    (root / "package-lock.json").write_text('{"v": 2}', encoding="utf-8")  # Simulate new dependencies after git pull.
     steps.clear()
     cli.prepare_ui()
     assert steps == [["ci", "--no-audit", "--no-fund"], ["run", "build"]]
@@ -680,7 +674,7 @@ def test_ui_with_old_node_is_skipped(web, monkeypatch, capsys):
 def test_ui_build_failure_does_not_stop_start(web, capsys):
     root, steps, fail = web
     fail.add("run")
-    cli.prepare_ui()  # не бросает: сервер стартует без UI
+    cli.prepare_ui()  # Build failure still allows the API to start.
     err = capsys.readouterr().err
     assert "npm run build failed, the server starts without the new UI" in err
     assert "npm ERR! boom" in err
@@ -695,15 +689,13 @@ def test_ui_dir_set_explicitly_is_not_built(web, monkeypatch):
     assert cli.server_env()["RAGGLET_UI_DIR"] == "/srv/ui"
 
 
-# -----------------------
-# Библиотека: scenarios, profiles
-# -----------------------
+# Library: scenarios and profiles
 
 COMMENTED = "# мой сценарий\n" + scenario_yaml()
 
 
 def _editor(tmp_path: Path, monkeypatch, replace: tuple[str, str]) -> None:
-    """$EDITOR — python-скрипт, который правит файл без участия человека."""
+    """Use a Python script as a noninteractive $EDITOR."""
     script = tmp_path / "editor.py"
     script.write_text("import sys, pathlib\np = pathlib.Path(sys.argv[1])\n"
                       f"p.write_text(p.read_text().replace({replace[0]!r}, {replace[1]!r}))\n", encoding="utf-8")
@@ -717,7 +709,7 @@ def test_scenarios_list_show_and_edit_round_trip(live, tmp_path, monkeypatch):
 
     code, out, _ = live("scenarios", "list")
     assert code == 0 and "demo_run" in out and "baseline_qdrant" in out
-    assert live("scenarios", "show", "demo_run")[1] == COMMENTED  # байт в байт, с комментариями
+    assert live("scenarios", "show", "demo_run")[1] == COMMENTED  # Preserve exact bytes, including comments.
 
     _editor(tmp_path, monkeypatch, ("repeats: 2", "repeats: 3"))
     code, out, _ = live("scenarios", "edit", "demo_run")
@@ -728,7 +720,7 @@ def test_scenarios_list_show_and_edit_round_trip(live, tmp_path, monkeypatch):
 def test_edit_over_a_changed_file_is_409(live, tmp_path, monkeypatch):
     library = live.stand.settings.scenarios_dir / "demo_run.yaml"
     library.write_text(COMMENTED, encoding="utf-8")
-    script = tmp_path / "editor.py"  # пока открыт редактор, файл правят в IDE
+    script = tmp_path / "editor.py"  # Simulate an IDE edit while the editor is open.
     script.write_text("import sys, pathlib\n"
                       f"pathlib.Path({str(library)!r}).write_text(pathlib.Path({str(library)!r}).read_text() + '#x\\n')\n"
                       "p = pathlib.Path(sys.argv[1]); p.write_text(p.read_text() + '# mine\\n')\n", encoding="utf-8")
@@ -772,9 +764,7 @@ def test_profiles_list_and_check(live):
     assert "will recreate: chunks_v1" in live("profiles", "check", "demo_build")[1]
 
 
-# -----------------------
-# Результаты: runs, builds, indexes
-# -----------------------
+# Results: runs, builds, indexes
 
 
 @pytest.fixture

@@ -12,7 +12,7 @@ PACKAGE_DIR = Path(__file__).resolve().parents[1]
 
 
 def git_commit(path: Path = PACKAGE_DIR) -> str | None:
-    """HEAD рабочего дерева или коммит сборки образа без .git."""
+    """Return checkout HEAD, or the image build commit when .git is absent."""
     try:
         result = subprocess.run(
             ["git", "rev-parse", "HEAD"], cwd=path, capture_output=True, text=True, check=True
@@ -42,7 +42,7 @@ def _cpu_model() -> str | None:
 
 
 def system_info() -> dict[str, Any]:
-    # sched_getaffinity учитывает cpuset контейнера; на macOS его нет
+    # sched_getaffinity respects container cpusets but is unavailable on macOS.
     cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count()
     return {
         "platform": platform.platform(),
@@ -60,7 +60,7 @@ ENV_FACTS: dict[str, Callable[[], Any]] = {
 
 
 def predicted_compute() -> dict[str, Any]:
-    """Где посчитает модель, если её загрузить: тот же выбор устройства, что у sentence-transformers."""
+    """Predict the model device using sentence-transformers' selection rules."""
     import torch
     from sentence_transformers.util import get_device_name
 
@@ -73,7 +73,7 @@ def predicted_compute() -> dict[str, Any]:
 
 
 def capture_env(compute: dict[str, Any]) -> dict[str, Any]:
-    """Окружение процесса; `compute` — где загруженная модель считает эмбеддинги."""
+    """Capture process environment; compute describes the loaded embedding model's device."""
     env = {name: fact() for name, fact in ENV_FACTS.items()}
     env["compute"] = compute
     return env
@@ -81,12 +81,12 @@ def capture_env(compute: dict[str, Any]) -> dict[str, Any]:
 
 class Service(Protocol):
     async def describe(self) -> dict[str, Any]:
-        """Минимум `type` и `version`; остальные поля — на усмотрение типа сервиса."""
+        """Return type and version, plus service-specific metadata."""
         ...
 
 
 async def describe_services(services: Mapping[str, Mapping[str, Service]]) -> dict[str, dict[str, Any]]:
-    """Роль (storage, cache, ...) -> имя -> описание, которое сервис отдаёт о себе."""
+    """Map service role (storage, cache, ...) to named service descriptions."""
     return {
         role: {name: await service.describe() for name, service in by_name.items()}
         for role, by_name in services.items()

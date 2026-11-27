@@ -1,22 +1,18 @@
 import type { S } from "../api/client";
 
-/**
- * Разбор summary прогона (ragglet-32 §3): summary.json — строка на повтор, summary.aggregate.json —
- * `<колонка>_{mean,std,min,max}_over_repeats`. Одно правило для всех вкладок и сравнения. Ключа нет —
- * null («—» в UI), а не 0: у старых поколений артефактов колонок меньше, ничего не пересчитывается.
- */
+/** Read repeat rows and aggregate <column>_{mean,std,min,max}_over_repeats. Missing columns remain null; never recompute legacy metrics. */
 export type Summary = S["RunSummaryOut"];
 export type Row = Record<string, unknown>;
 
 export const LEVELS = ["doc", "chunk"] as const;
 export type Level = (typeof LEVELS)[number];
 
-/** Порядок метрик в UI; определения — в docs/ru/metrics.md. */
+/** UI metric order; definitions are in docs/en/metrics.md. */
 export const METRICS = ["ndcg", "recall", "r_cap", "hit", "mrr", "precision"] as const;
 export type Metric = (typeof METRICS)[number];
 export const METRIC_LABEL: Record<Metric, string> = { ndcg: "nDCG", recall: "Recall", r_cap: "R_cap", hit: "Hit", mrr: "MRR", precision: "Precision" };
 
-/** Стадии в порядке конвейера; total — не стадия, а весь запрос. */
+/** Pipeline order; total covers the whole query, not a stage. */
 export const STAGES = ["embed", "retrieve", "merge", "rerank", "context", "generation"] as const;
 export type Stage = (typeof STAGES)[number];
 
@@ -38,7 +34,7 @@ export function num(row: Row | undefined | null, key: string): number | null {
 
 export interface Stat {
   mean: number | null;
-  std: number | null; // null при одном повторе: разброса нет
+  std: number | null; // One repeat has no standard deviation.
   min: number | null;
   max: number | null;
   perRepeat: Array<number | null>;
@@ -55,7 +51,7 @@ function meanOf(xs: Array<number | null>): number | null {
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 }
 
-/** Выборочное std (ddof=1), как в aggregate_over_repeats. */
+/** Sample standard deviation (ddof=1), matching aggregate_over_repeats. */
 function stdOf(xs: Array<number | null>): number | null {
   const v = present(xs);
   if (v.length < 2) return null;
@@ -63,7 +59,7 @@ function stdOf(xs: Array<number | null>): number | null {
   return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1));
 }
 
-/** Колонка summary по повторам: агрегат, если он есть, иначе считается из строк повторов. */
+/** Use the aggregate if available; otherwise calculate it from repeat rows. */
 export function stat(summary: Summary, key: string): Stat {
   const perRepeat = summary.repeats.map((row) => num(row, key));
   const agg = summary.aggregate;
@@ -78,7 +74,7 @@ export function stat(summary: Summary, key: string): Stat {
   };
 }
 
-/** Все колонки summary: ключи повторов и агрегата без суффикса _over_repeats. */
+/** Union of repeat and aggregate columns, without the _over_repeats suffix. */
 export function summaryKeys(summary: Summary): Set<string> {
   const keys = new Set<string>();
   for (const row of summary.repeats) for (const key of Object.keys(row)) keys.add(key);
@@ -91,7 +87,7 @@ export function summaryKeys(summary: Summary): Set<string> {
 
 export interface QualityGrid {
   level: Level;
-  metrics: Metric[]; // какие есть, в порядке METRICS
+  metrics: Metric[]; // Available metrics in METRICS order.
   ks: number[];
   get(metric: Metric, k: number): Stat | null;
 }
@@ -120,18 +116,18 @@ export function levels(summary: Summary): Level[] {
   return LEVELS.filter((level) => qualityGrid(summary, level).metrics.length > 0);
 }
 
-/** k, для которых есть хоть одна метрика doc-уровня. */
+/** k values with at least one doc-level metric. */
 export function availableK(summary: Summary): number[] {
   return qualityGrid(summary, "doc").ks;
 }
 
-/** Метрики качества до ragglet-16/21 (recall@10_mean, mrr_mean): показываются как есть. */
+/** Display legacy quality metrics (recall@10_mean, mrr_mean) unchanged. */
 export function legacyQualityKeys(summary: Summary): string[] {
   return [...summaryKeys(summary)].filter((key) => LEGACY_QUALITY.test(key)).sort();
 }
 
 export interface LatencyGrid {
-  stages: Stage[]; // со значениями, в порядке конвейера
+  stages: Stage[]; // Stages with values, in pipeline order.
   percentiles: number[];
   hasTotal: boolean;
   get(stage: Stage | "total", p: number): Stat | null;
@@ -146,7 +142,7 @@ export function latencyGrid(summary: Summary): LatencyGrid {
   for (const key of keys) {
     const m = LATENCY_KEY.exec(key);
     if (!m) continue;
-    // выключенная стадия даёт null во всех повторах: такую не показываем
+    // Hide disabled stages whose values are null in every repeat.
     if (stat(summary, key).mean === null) continue;
     stages.add(m[1]!);
     ps.add(Number(m[2]));
@@ -162,7 +158,7 @@ export function latencyGrid(summary: Summary): LatencyGrid {
   };
 }
 
-/** Исходы за все повторы; null — в этом формате артефактов счётчиков нет (до ragglet-19). */
+/** Total outcomes across repeats; null for older artifacts without counters. */
 export function outcomeTotals(summary: Summary): Record<Outcome, number> | null {
   if (!summary.repeats.some((row) => num(row, "ok_count") !== null)) return null;
   const sum = (key: string) => summary.repeats.reduce((acc, row) => acc + (num(row, key) ?? 0), 0);
@@ -171,11 +167,11 @@ export function outcomeTotals(summary: Summary): Record<Outcome, number> | null 
 
 export interface TimeoutStage {
   stage: string;
-  count: number; // за все повторы
+  count: number; // Across all repeats.
   perRepeat: number[];
 }
 
-/** timeout_stage_counts — словарь в каждом повторе; в агрегат он не попадает. */
+/** timeout_stage_counts is a per-repeat dictionary, absent from aggregates. */
 export function timeoutStages(summary: Summary): TimeoutStage[] {
   const out = new Map<string, number[]>();
   summary.repeats.forEach((row, i) => {
@@ -193,16 +189,13 @@ export function timeoutStages(summary: Summary): TimeoutStage[] {
     .sort((a, b) => b.count - a.count || a.stage.localeCompare(b.stage));
 }
 
-/** Всего запросов за все повторы. */
+/** Total queries across all repeats. */
 export function totalQueries(summary: Summary): number | null {
   const ns = summary.repeats.map((row) => num(row, "n"));
   return ns.some((n) => n !== null) ? ns.reduce<number>((a, b) => a + (b ?? 0), 0) : null;
 }
 
-/**
- * Промахи при k по повторам: n − round(n · hit@k). Точно, потому что hit у запроса — 0 или 1, а
- * запрос без ответа — промах (docs/ru/metrics.md). Сервер фильтрует miss_at по тому же условию.
- */
+/** Misses per repeat: n - round(n * hit@k). Query hits are binary; unanswered queries count as misses, matching the server filter. */
 export function misses(summary: Summary, k: number, level: Level = "doc"): Array<number | null> {
   return summary.repeats.map((row) => {
     const n = num(row, "n");

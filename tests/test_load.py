@@ -46,7 +46,7 @@ def _scenario(load: dict | None = None, tmp_path: Path | None = None, **override
 
 
 def _items(n: int) -> list[QueryItem]:
-    # длина текста запроса = номер документа, который вернёт фейковый store
+    # Query text length selects the document returned by the fake store.
     return [QueryItem(qid=f"q{i}", query="x" * (i + 1), qrels={f"d{i + 1}": 1}) for i in range(n)]
 
 
@@ -159,7 +159,7 @@ async def test_in_flight_reaches_but_never_exceeds_concurrency():
 
     store = _Store()
     await _run(_scenario({"concurrency": 8}), _items(2), store=store)
-    assert store.peak == 2  # воркеров не больше, чем запросов
+    assert store.peak == 2  # No more workers than queries.
 
 
 async def test_any_load_model_gets_rows_in_list_order(test_load):
@@ -222,10 +222,10 @@ async def test_embedding_does_not_block_other_queries():
     embedder = _Embedder(delay=0.05)
     df = await _run(_scenario({"concurrency": 2}), _items(4), store=_Store(delay=0.02), embedder=embedder)
 
-    assert embedder.peak == 1  # одна модель — один вызов за раз
-    # пока считается эмбеддинг соседа, ответ store принимается сразу; в event loop было бы ~50 мс
+    assert embedder.peak == 1  # One concurrent call per model.
+    # Store response is handled while another query embeds; blocking the loop would delay it by about 50 ms.
     assert df["lat_retrieve_ms"].max() < 40
-    assert df["lat_embed_ms"].max() > 90  # ожидание своей очереди к модели видно в latency
+    assert df["lat_embed_ms"].max() > 90  # Model queue time contributes to latency.
 
 
 async def test_unexpected_error_stops_run_with_original_exception():
@@ -306,8 +306,8 @@ async def test_cancelled_run_closes_stores_and_writes_no_summary(tmp_path, runti
 
 
 def _example_rows(cfg: ScenarioConfig) -> pd.DataFrame:
-    """Правила docs/ru/metrics.md: c=2, бюджет 300 мс, D завис на поиске."""
-    rows = [  # запрос, старт, эмбеддинг, поиск, реранк
+    """Metrics contract: concurrency 2, 300 ms budget, D stalls during retrieval."""
+    rows = [  # Query, start, embedding, retrieval, reranking.
         ("A", 0, 10, 20, 70),
         ("B", 0, 20, 30, 70),
         ("C", 100, 10, 20, 120),
@@ -338,19 +338,19 @@ def test_summary_of_the_example():
     assert s["timeout_rate"] == pytest.approx(1 / 6)
     assert s["timeout_stage_counts"] == {"total": 1}
     assert s["wall_ms"] == 460
-    assert s["throughput_qps"] == pytest.approx(5 / 0.46)  # таймаут D не ответ
+    assert s["throughput_qps"] == pytest.approx(5 / 0.46)  # D timed out and produced no answer.
     assert s["lat_total_p50"] == 120
-    assert s["lat_total_p95"] == pytest.approx(262.5)  # D входит со своими 300 мс
+    assert s["lat_total_p95"] == pytest.approx(262.5)  # Include D with its full 300 ms.
     assert s["lat_embed_p50"] == 10
     assert s["lat_rerank_p50"] == 70
-    assert s["lat_rerank_p95"] == pytest.approx(114)  # по пяти строкам; с нулём у D было бы 112.5
+    assert s["lat_rerank_p95"] == pytest.approx(114)  # Five completed rows; including a zero for D would give 112.5.
 
 
 async def test_timeout_keeps_finished_stages_and_is_a_miss():
     df = await _run(_scenario(timeouts={"total_ms": 50}), _items(2), store=_Store(delay=1.0))
 
     assert list(df["outcome"]) == ["timeout", "timeout"]
-    assert df["lat_embed_ms"].notna().all()  # эмбеддинг успел, это видно по строке
+    assert df["lat_embed_ms"].notna().all()  # Embedding completed and is recorded.
     assert df["lat_retrieve_ms"].isna().all() and df["lat_rerank_ms"].isna().all()
     assert (df["doc_hit@1"] == 0).all() and df["final_ids"].map(len).eq(0).all()
 
@@ -382,7 +382,7 @@ async def test_query_without_answer_is_a_miss_at_any_stage():
     assert list(broken["generation_error"]) == ["llm 500", "llm 500"]
     for df, outcome in ((slow, "timeout"), (broken, "error")):
         assert list(df["outcome"]) == [outcome, outcome]
-        assert list(df["retrieved_doc_ids"]) == list(ok["final_doc_ids"])  # поиск нашёл нужное
+        assert list(df["retrieved_doc_ids"]) == list(ok["final_doc_ids"])  # Retrieval found the relevant document.
         assert (df["doc_hit@1"] == 0).all() and df["final_ids"].map(len).eq(0).all()
         assert df["lat_retrieve_ms"].notna().all() and df["lat_generation_ms"].isna().all()
 
@@ -393,7 +393,7 @@ async def test_disabled_stage_has_no_latency():
 
     assert df[["lat_rerank_ms", "lat_context_ms", "lat_generation_ms"]].isna().all().all()
     s = summarize_repeat(cfg, df)
-    assert math.isnan(s["lat_rerank_p50"])  # в summary.json это null, а не ~0 мс
+    assert math.isnan(s["lat_rerank_p50"])  # Serialize as null, not near-zero latency.
     assert s["lat_total_p50"] > 0
 
 

@@ -1,4 +1,4 @@
-"""API поверх FileRegistry: списки прогонов и сборок, деталь прогона, восстановление при старте."""
+"""FileRegistry API: run and build lists, run details, and startup recovery."""
 from __future__ import annotations
 
 import json
@@ -25,7 +25,7 @@ def stand(tmp_path, monkeypatch):
 
 @pytest.fixture
 def runs(stand):
-    """Три импортированных каталога: полный, упавший до summary и февральский."""
+    """Three imports: complete, failed before summary, and legacy format."""
     root = stand.settings.artifacts_dir
     make_run_dir(root)
     make_run_dir(root, INCOMPLETE, complete=False)
@@ -66,9 +66,9 @@ def test_list_shows_summary_columns_without_recomputing(stand, runs):
     assert done["qps"] > 0
 
     assert _list(stand, k=1)["items"][1]["ndcg"] == pytest.approx(1 / 3)
-    assert _list(stand, k=10)["items"][1]["ndcg"] is None  # k=10 в прогоне не считали
+    assert _list(stand, k=10)["items"][1]["ndcg"] is None  # The run did not evaluate k=10.
 
-    feb = items[FEB]  # recall@k_mean старого поколения — это нынешний hit@k: не переименовываем
+    feb = items[FEB]  # Legacy recall@k_mean means current hit@k; retain its original name.
     assert (feb["recall"], feb["ndcg"], feb["qps"], feb["timeout_rate"], feb["p50_ms"]) == (
         None, None, None, None, 12.0)
     failed = items[INCOMPLETE]
@@ -78,16 +78,16 @@ def test_list_shows_summary_columns_without_recomputing(stand, runs):
 def test_list_filters(stand, runs):
     assert _ids(_list(stand, state="completed")) == [RUN_ID, FEB]
     assert _ids(_list(stand, scenario="baseline_qdrant")) == [FEB]
-    assert _ids(_list(stand, tag="demo")) == [INCOMPLETE, RUN_ID]  # тег сценария из snapshot
+    assert _ids(_list(stand, tag="demo")) == [INCOMPLETE, RUN_ID]  # Scenario tag from the snapshot.
     assert _ids(_list(stand, collection="chunks_v1"))[:2] == [INCOMPLETE, RUN_ID]
     assert _ids(_list(stand, dataset="local:data/queries/baseline_qdrant.jsonl")) == [FEB]
     assert _ids(_list(stand, since="2026-10-24T18:09:18Z")) == [INCOMPLETE]
     assert _ids(_list(stand, until="2026-10-24T00:00:00Z")) == [FEB]
     assert _ids(_list(stand, q="BASELINE")) == [FEB]
-    assert _list(stand, scenario_id="demo_run")["total"] == 0  # у импортированных ссылки нет
+    assert _list(stand, scenario_id="demo_run")["total"] == 0  # Imported runs have no library reference.
 
     page = _list(stand, sort="-ndcg", k=3, limit=2)
-    assert (page["total"], _ids(page)) == (3, [RUN_ID, INCOMPLETE])  # null — в конце
+    assert (page["total"], _ids(page)) == (3, [RUN_ID, INCOMPLETE])  # Nulls sort last.
     assert _ids(_list(stand, sort="p50"))[:2] == [FEB, RUN_ID]
     assert _ids(_list(stand, offset=2)) == [FEB]
 
@@ -111,8 +111,8 @@ def test_api_run_gets_record_in_its_dir(stand):
     item = _list(stand)["items"][0]
     assert (item["id"], item["origin"], item["state"], item["tags"]) == (run_id, "api", "queued", ["night"])
     status = stand.client.get(f"/v1/runs/{run_id}").json()
-    assert (status["origin"], status["plan"]["total"]) == ("api", 200)  # 100 запросов demo × 2 повтора
-    assert item["run_dir"] == status["run_dir"] == str(run_dir)  # путь, как его видит сервер
+    assert (status["origin"], status["plan"]["total"]) == ("api", 200)  # 100 demo queries * 2 repeats.
+    assert item["run_dir"] == status["run_dir"] == str(run_dir)  # Server-side path.
 
 
 def test_scenario_file_follows_library(stand):
@@ -128,7 +128,7 @@ def test_scenario_file_follows_library(stand):
     assert get() == "changed"
     assert stand.client.delete("/v1/scenarios/demo_lib").status_code == 204
     assert get() == "deleted"
-    assert stand.client.get(f"/v1/runs/{_enqueue(stand)}").json()["scenario_file"] is None  # без ссылки
+    assert stand.client.get(f"/v1/runs/{_enqueue(stand)}").json()["scenario_file"] is None  # No library reference.
 
 
 def test_repeat_from_snapshot_keeps_library_version(stand):
@@ -138,7 +138,7 @@ def test_repeat_from_snapshot_keeps_library_version(stand):
     snapshot = stand.client.get(f"/v1/runs/{first}", params={"include": "scenario"}).json()["scenario_yaml"]
     assert snapshot != text
 
-    # «Повторить» (ragglet-28): snapshot содержимым и та же ссылка на библиотеку
+    # Repeat using the snapshot content and the same library reference.
     repeat = _enqueue(stand, snapshot, scenario_id="demo_lib")
     unsaved = _enqueue(stand, text.replace("repeats: 2", "repeats: 3"), scenario_id="demo_lib")
     get = lambda run_id: stand.client.get(f"/v1/runs/{run_id}").json()["scenario_file"]  # noqa: E731
@@ -184,7 +184,7 @@ def test_builds_list_and_dir(stand):
     response = stand.client.post("/v1/builds", json={"profile": profile_yaml(), "profile_id": "demo_build"})
     build_id = response.json()["id"]
     spec = stand.jobs._tasks[TaskRef(TaskKind.BUILD, build_id)].spec
-    assert spec.run_dir == stand.settings.builds_dir / build_id  # каталог задачи сборки
+    assert spec.run_dir == stand.settings.builds_dir / build_id  # Build task directory.
     assert (spec.run_dir / "build.json").is_file()
 
     ref = TaskRef(TaskKind.BUILD, build_id)
@@ -206,7 +206,7 @@ def test_restart_marks_orphans_failed(stand, tmp_path):
     run_id = _enqueue(stand)
     build_id = stand.client.post("/v1/builds", json={"profile": profile_yaml()}).json()["id"]
 
-    # новый процесс сервера: те же каталоги, пустой менеджер; lifespan запускает recover
+    # Restart with the same directories and an empty manager; lifespan runs recovery.
     registry = FileRegistry(stand.settings.artifacts_dir, stand.settings.builds_dir)
     app = create_app(stand.settings, jobs=InMemoryJobManager(registry), registry=registry)
     with TestClient(app) as client:
@@ -223,7 +223,7 @@ def test_cfg_fixture_is_a_valid_scenario():
 
 
 def test_process_manager_with_file_registry_as_in_serve(tmp_path, monkeypatch):
-    """Как `ragglet serve`: менеджер задач ragglet-29 и реестр на файлах, затем рестарт сервера."""
+    """Server setup with a process manager and file registry, followed by a restart."""
     import sys
     import time
     from pathlib import Path
@@ -255,10 +255,10 @@ def test_process_manager_with_file_registry_as_in_serve(tmp_path, monkeypatch):
     restarted = create_app(stand.settings, jobs=InMemoryJobManager(registry), registry=registry)
     with TestClient(restarted) as client:
         item = client.get("/v1/runs").json()["items"][0]
-        log = client.get(f"/v1/runs/{run_id}/log").json()  # менеджер задачу уже не знает: task.log из каталога
+        log = client.get(f"/v1/runs/{run_id}/log").json()  # Unknown to the manager: read task.log from the directory.
         names = [a["name"] for a in client.get(f"/v1/runs/{run_id}/artifacts").json()]
 
-    assert (item["id"], item["origin"], item["state"]) == (run_id, "api", "completed")  # recover не тронул
+    assert (item["id"], item["origin"], item["state"]) == (run_id, "api", "completed")  # Recovery leaves it unchanged.
     assert log["complete"] and log["text"].startswith(f"== run {run_id}")
     assert "task.log" in names and "run.json" in names
     assert not {"task.json", "progress.json", "result.json"} & set(names)

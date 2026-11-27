@@ -33,6 +33,6 @@ describe("таблицы для CSV — длинный формат, ключи 
     expect(missesTable(one).rows.find((r) => r[0] === 10)).toEqual([10, 0, 323, 101]);
     const repeats = repeatsTable(one);
     expect(repeats.header).toContain("doc_ndcg@10_mean");
-    expect(repeats.rows[0]![repeats.header.indexOf("timeout_stage_counts")]).toBe("{}"); // словарь — JSON
+    expect(repeats.rows[0]![repeats.header.indexOf("timeout_stage_counts")]).toBe("{}"); // Dictionaries become JSON.
   });
 });

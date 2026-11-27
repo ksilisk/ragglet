@@ -1,5 +1,5 @@
-// Числа и даты по языку UI: ru — «0,331», «9 696»; en — «0.331», «9,696». Времена с сервера в UTC,
-// показываются в локальной зоне.
+// Format numbers by UI language and display server UTC timestamps in the local time zone.
+
 import { currentLang, msg, numberLocale, pluralize, translate } from "../i18n/i18n";
 
 const formats = new Map<string, Intl.NumberFormat>();
@@ -15,16 +15,16 @@ function numberFormat(digits: number): Intl.NumberFormat {
 }
 
 export const DASH = "—";
-/** Неразрывный пробел между числом и единицей: «2,2 %», «16 ГБ». */
+/** Keep numbers and units together with a nonbreaking space. */
 export const NBSP = "\u00a0";
 
 export function fmtNumber(x: number | null | undefined, digits = 0): string {
   return x === null || x === undefined || Number.isNaN(x) ? DASH : numberFormat(digits).format(x);
 }
 
-/** Метрики качества: три знака. */
+/** Quality metrics use three decimal places. */
 export const fmtMetric = (x: number | null | undefined) => fmtNumber(x, 3);
-/** Задержки, мс: целые, меньше 10 — с одним знаком. */
+/** Latency in milliseconds: integers, or one decimal below 10. */
 export const fmtMs = (x: number | null | undefined) => fmtNumber(x, x !== null && x !== undefined && Math.abs(x) < 10 ? 1 : 0);
 export const fmtQps = (x: number | null | undefined) => fmtNumber(x, 1);
 
@@ -48,7 +48,7 @@ export function fmtTime(value: string | Date | null | undefined, seconds = true)
   return `${pad(d.getHours())}:${pad(d.getMinutes())}${seconds ? `:${pad(d.getSeconds())}` : ""}`;
 }
 
-/** «сегодня 17:15», «24.10 18:09», «24.10.2025 18:09». */
+/** Compact timestamp, omitting the date or year when redundant. */
 export function fmtWhen(value: string | Date | null | undefined, now: Date = new Date()): string {
   const d = toDate(value);
   if (!d) return DASH;
@@ -64,7 +64,7 @@ export function fmtWhen(value: string | Date | null | undefined, now: Date = new
   return sameYear ? `${date} ${time}` : `${date}.${d.getFullYear()} ${time}`;
 }
 
-/** Длительность в секундах: «0:41», «2:03», «1:02:03». */
+/** Format duration in seconds as m:ss or h:mm:ss. */
 export function fmtDuration(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || Number.isNaN(seconds)) return DASH;
   const total = Math.max(0, Math.round(seconds));
@@ -86,7 +86,7 @@ export function fmtBytes(bytes: number | null | undefined): string {
   return `${fmtNumber(value, unit === 0 || value >= 100 ? 0 : 1)}${NBSP}${units[unit]}`;
 }
 
-/** «hf:BeIR/nfcorpus@b5026a0e96e8+a451b3b26d3a» → «hf · BeIR/nfcorpus» и ревизия отдельно. */
+/** Split hf:BeIR/nfcorpus@revision into a dataset label and revision. */
 export function splitDataset(label: string | null | undefined): { source: string; id: string; revision: string | null } {
   if (!label) return { source: "", id: DASH, revision: null };
   const colon = label.indexOf(":");
@@ -101,7 +101,7 @@ export function fmtDataset(label: string | null | undefined): string {
   return source ? `${source} · ${id}` : id;
 }
 
-/** Форма слова по числу; forms — «запрос|запроса|запросов», перевод — в i18n/en.ts. */
+/** Select the localized plural form; translations live in i18n/en.ts. */
 export function plural(n: number, forms: string): string {
   return pluralize(n, forms);
 }

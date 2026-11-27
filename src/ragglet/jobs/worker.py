@@ -1,7 +1,7 @@
 """
-Процесс одной задачи: `python -m ragglet.jobs.worker <каталог задачи>`. Читает task.json, вызывает
-ядро, пишет progress.json и в конце result.json; stdout и stderr процесса — это task.log. Его
-запускает менеджер задач (ragglet-29), а для отладки можно запустить и руками.
+One task process: python -m ragglet.jobs.worker <task directory>. Read task.json, invoke the core
+and write progress.json/result.json. stdout and stderr become task.log. Normally launched by the
+manager; manual execution is supported for debugging.
 """
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ from ragglet.core.issues import ValidationError
 from ragglet.jobs import files
 from ragglet.jobs.protocol import ProgressInfo, TaskFailure, TaskKind, TaskSpec, TaskState
 
-# SIGINT — потому что воркер в одной группе процессов с сервером: Ctrl+C в его терминале
-# приходит обоим, а сервер сам остановит задачу
+# Ignore SIGINT: terminal Ctrl-C reaches both processes, and the server cancels the task.
+
 CANCEL_SIGNALS = (signal.SIGTERM, signal.SIGINT)
 CANCELLED_CODE = 143  # 128 + SIGTERM
 MESSAGE_LIMIT = 2000
@@ -35,14 +35,13 @@ ORPHAN_GRACE_S = 10.0
 
 
 class Cancelled(Exception):
-    """Задачу отменили сигналом: менеджер, Ctrl+C или смерть сервера."""
+    """Task cancellation by signal, including manager shutdown or parent death."""
 
 
 class ThrottledProgress:
     """
-    progress ядра. Ядро зовёт его на каждый запрос, а progress.json пишется не чаще раза в
-    `interval`, плюс первое событие стадии и done == total. Не бросает: исключение в callback
-    ядро считает сбоем запроса и останавливает прогон.
+    Throttle core progress writes to interval, except the first event per stage and completion.
+    Never raise: callback errors would fail the query and stop the run.
     """
 
     def __init__(self, path: Path, interval: float = 1.0, clock: Callable[[], float] = time.time):
@@ -64,11 +63,11 @@ class ThrottledProgress:
             try:
                 files.write_json(self._path, files.progress_to_json(self.last))
             except OSError:
-                pass  # пропавшая полоса лучше сорванного замера
+                pass  # Missing progress is preferable to a failed measurement.
 
     @property
     def last(self) -> ProgressInfo | None:
-        """Последний вызов, а не последняя запись: из него берётся final_progress."""
+        """Return the latest callback, not the latest disk write, for final_progress."""
         if self._stage is None:
             return None
         return ProgressInfo(self._stage, self._done, self._total,
@@ -84,9 +83,9 @@ def _raise_cancelled(signum: int, frame: FrameType | None) -> None:
 
 async def cancellable[T](fn: Callable[[], Awaitable[T]]) -> T:
     """
-    Сигнал отмены отменяет scope: ядро останавливается на ближайшем await тем же путём, что при
-    сбое запроса, и finally закрывает клиентов. Синхронный код и начатые вызовы в потоках
-    дорабатывают. Без task group: исключение ядра выходит как есть, а не ExceptionGroup.
+    Cancel the scope on signal. The core unwinds at the next await and closes clients in finally;
+    synchronous code and active thread calls finish first. No task group is used, so core exceptions
+    propagate without ExceptionGroup wrapping.
     """
     loop = asyncio.get_running_loop()
     with anyio.CancelScope() as scope:
@@ -97,7 +96,7 @@ async def cancellable[T](fn: Callable[[], Awaitable[T]]) -> T:
         finally:
             for sig in CANCEL_SIGNALS:
                 loop.remove_signal_handler(sig)
-                signal.signal(sig, _raise_cancelled)  # asyncio вернул бы действие по умолчанию
+                signal.signal(sig, _raise_cancelled)  # asyncio would restore the default signal handler.
     raise Cancelled("signal")
 
 
@@ -107,7 +106,7 @@ def run(spec: TaskSpec, progress: ThrottledProgress) -> None:
 
     assert spec.run_dir is not None
     cfg = ScenarioConfig.model_validate(spec.config)
-    # ядро пишет артефакты туда же, где лежат файлы задачи
+    # Write core artifacts into the task directory.
     cfg = cfg.model_copy(update={"run": cfg.run.model_copy(update={"artifacts_dir": str(spec.run_dir.parent)})})
     anyio.run(cancellable, partial(run_scenario, cfg, progress=progress, run_id=spec.run_dir.name))
 
@@ -125,9 +124,9 @@ OPERATIONS: Mapping[TaskKind, Operation] = {TaskKind.RUN: run, TaskKind.BUILD: b
 
 def watch_parent(interval: float = PARENT_CHECK_S, grace: float = ORPHAN_GRACE_S) -> None:
     """
-    Сервер умер — воркер переходит к init/launchd, и pid родителя меняется. Тогда задача
-    отменяется, как по SIGTERM, а через grace процесс выходит в любом случае: сирота не
-    держит стенд. Смена ppid не страдает от переиспользования pid.
+    Detect parent death through a changed ppid after adoption by init/launchd. Cancel as for
+    SIGTERM, then force exit after grace so orphan workers cannot occupy the stand. Checking ppid
+    avoids PID-reuse races.
     """
     parent = os.getppid()
 
@@ -157,7 +156,7 @@ def _duration(seconds: float) -> str:
 
 
 def _finish(spec: TaskSpec, progress: ThrottledProgress, started: float, outcome: files.Outcome) -> None:
-    signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)  # итог пишется целиком
+    signal.pthread_sigmask(signal.SIG_BLOCK, CANCEL_SIGNALS)  # Write the complete outcome.
     assert spec.run_dir is not None
     outcome = files.Outcome(outcome.state, outcome.failure, progress.last, outcome.result)
     files.write_outcome(spec.run_dir, outcome)
@@ -170,7 +169,7 @@ def _finish(spec: TaskSpec, progress: ThrottledProgress, started: float, outcome
 
 
 def main(argv: Sequence[str] | None = None, operations: Mapping[TaskKind, Operation] = OPERATIONS) -> int:
-    for sig in CANCEL_SIGNALS:  # до любой работы: сигнал во время импортов — тоже отмена
+    for sig in CANCEL_SIGNALS:  # Install before imports so early signals also count as cancellation.
         signal.signal(sig, _raise_cancelled)
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 1:
@@ -187,7 +186,7 @@ def main(argv: Sequence[str] | None = None, operations: Mapping[TaskKind, Operat
     except Cancelled:
         _finish(spec, progress, started, files.Outcome(TaskState.CANCELLED))
         return CANCELLED_CODE
-    except ValidationError as e:  # preflight №2 при старте
+    except ValidationError as e:  # Repeat preflight at worker startup.
         print(e, file=sys.stderr, flush=True)
         _finish(spec, progress, started, files.Outcome(TaskState.FAILED, failure_of(e)))
         return 2

@@ -22,7 +22,7 @@ _LATENCY_COLUMNS = {
 
 OUTCOMES = ("ok", "timeout", "error")
 
-CACHE_LAYERS = {"emb": "embedding", "ret": "retrieval"}  # префикс колонки -> слой в cfg.cache
+CACHE_LAYERS = {"emb": "embedding", "ret": "retrieval"}  # Column prefix to cfg.cache layer.
 
 
 def _latency_percentiles(cfg: ScenarioConfig, df: pd.DataFrame) -> dict[str, float]:
@@ -42,7 +42,7 @@ def _latency_percentiles(cfg: ScenarioConfig, df: pd.DataFrame) -> dict[str, flo
         if step in {"sources", "merge"} or (step.startswith("source_") and not step.endswith("_network_timeout")):
             out[f"{step}_completed_count"] = int(values.count())
         for percentile in cfg.metrics.percentiles:
-            # пустые значения (этап не завершился или выключен) quantile пропускает
+            # quantile skips missing values for unfinished or disabled stages.
             out[f"lat_{step}_p{percentile}"] = float(values.quantile(percentile / 100.0))
     return out
 
@@ -64,7 +64,7 @@ def _outcomes(df: pd.DataFrame) -> dict[str, float]:
 
 
 def _cache_summary(cfg: ScenarioConfig, df: pd.DataFrame) -> dict[str, float]:
-    """Только включённые слои: у выключенного полей нет, а не нули."""
+    """Include only enabled layers; disabled layers have no fields rather than zero values."""
     out: dict[str, float] = {}
     if not cfg.cache.enabled:
         return out
@@ -85,13 +85,10 @@ def _cache_summary(cfg: ScenarioConfig, df: pd.DataFrame) -> dict[str, float]:
 
 def summarize_repeat(cfg: ScenarioConfig, df: pd.DataFrame) -> dict[str, Any]:
     """
-    Итоги одного повтора, только из строк per_query. Правила (docs/ru/metrics.md):
-    - wall_ms — от начала повтора до конца последнего запроса, t_start_ms + lat_total_ms;
-    - throughput_qps — только ответы (outcome=ok) в секунду: таймаут и ошибка пользователю
-      ничего не дали;
-    - lat_total — по всем запросам, задержка этапа — по строкам, где этап завершился;
-    - запрос без ответа — промах: качество 0 ставит query_loop, в среднее он входит;
-    - доля попаданий кэша — из счётчиков отметок hit/miss, не среднее долей.
+    Summarize one repeat from per_query rows (docs/en/metrics.md). wall_ms ends at the last
+    t_start_ms + lat_total_ms. Throughput counts only successful answers; total latency includes all
+    queries and stage latency only completed stages. Unanswered queries retain zero quality from
+    query_loop. Cache hit rates use total hit/miss counts, not averaged rates.
     """
     n = int(len(df))
     outcomes = _outcomes(df)
@@ -101,7 +98,7 @@ def summarize_repeat(cfg: ScenarioConfig, df: pd.DataFrame) -> dict[str, Any]:
     if outcomes["timeout_count"]:
         stages = df.loc[df["outcome"] == "timeout", "timeout_stage"].fillna("unknown")
         stage_counts = {str(k): int(v) for k, v in stages.value_counts().items()}
-    stage_rates = {k: v / n for k, v in stage_counts.items()}  # доля от всех запросов
+    stage_rates = {k: v / n for k, v in stage_counts.items()}  # Fraction of all queries.
 
     s: dict[str, Any] = {
         "scenario": cfg.name,
@@ -133,7 +130,7 @@ def _quality_summary(cfg: ScenarioConfig, df: pd.DataFrame) -> dict[str, float]:
     for col in [*quality_columns(quality), "n_chunks", "n_docs", "dup_chunks"]:
         out[f"{col}_mean"] = float(df[col].mean()) if len(df) else 0.0
     if quality.doc:
-        # доля запросов, где doc-level @k посчитан по списку короче k документов
+        # Fraction whose document list is shorter than k when computing doc-level @k.
         for k in quality.k:
             out[f"doc_short@{k}_rate"] = float((df["n_docs"] < k).mean()) if len(df) else 0.0
     return out

@@ -18,7 +18,7 @@ import { ConditionsSummary } from "./ConditionsTab";
 import { QualityCard, StageCard } from "./resultCards";
 import r from "./results.module.css";
 
-/** Колонка агрегата: среднее и разброс по повторам (summary.aggregate.json) или значение единственного повтора. */
+/** Mean and standard deviation across repeats, or the value of the only repeat. */
 export function metric(summary: Summary, key: string): { mean: number | null; std: number | null } {
   const x = stat(summary, key);
   return { mean: x.mean, std: x.std };
@@ -36,10 +36,7 @@ function Tile({ label, value, sub, muted, small }: { label: string; value: strin
   );
 }
 
-/**
- * «Обзор» по артборду RunOverview: плитки, полоса задержек по стадиям, качество по k, повторы
- * (ragglet-32 §4).
- */
+/** Overview cards, stage latencies, quality by k and repeat results. */
 export function RunOverview({ run }: { run: S["RunStatus"] }) {
   const t = useT();
   const query = useRunInclude(run.id, "summary");
@@ -70,7 +67,7 @@ export function RunOverview({ run }: { run: S["RunStatus"] }) {
   const wall = m("wall_ms");
   const outcomes = outcomeTotals(summary);
   const partial = m("partial_rate");
-  // доля попаданий есть в summary и при выключенном кэше (0), поэтому слои берутся из snapshot
+  // Disabled caches may have zero rates in summaries; use the snapshot to select enabled layers.
   const emb = facts.cache.emb ? m("emb_hit_rate").mean : null;
   const ret = facts.cache.ret ? m("ret_hit_rate").mean : null;
   const concurrency = run.plan?.load?.concurrency ?? facts.load.concurrency ?? undefined;
@@ -180,7 +177,7 @@ export function RunOverview({ run }: { run: S["RunStatus"] }) {
   );
 }
 
-/** Кнопки артборда в «Запросы» с фильтром: таймауты и промахи при k, по повтору 0. */
+/** Link to timeout or miss filters for repeat 0. */
 function QueryLinks({ summary, k: kv }: { summary: Summary; k: number }) {
   const t = useT();
   const timeouts = num(summary.repeats[0], "timeout_count");

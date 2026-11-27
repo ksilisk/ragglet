@@ -6,7 +6,7 @@ import type { Diagnostic } from "./YamlEditor";
 
 const LINE_COL = /line (\d+)(?:, column (\d+))?/;
 
-/** Смещение в тексте по «line 3, column 2» (с единицы), как в where у config.yaml. */
+/** Convert the one-based config.yaml line and column in where to a text offset. */
 export function offsetOf(text: string, line: number, col = 1): number {
   let offset = 0;
   for (let i = 1; i < line; i += 1) {
@@ -17,7 +17,7 @@ export function offsetOf(text: string, line: number, col = 1): number {
   return Math.min(offset + Math.max(0, col - 1), text.length);
 }
 
-/** Где в тексте проблема: диапазон узла по path или позиция из where; null — места нет. */
+/** Locate an issue by path or where; return null if neither identifies a location. */
 export function locate(issue: Pick<ProblemIssue, "path" | "where">, text: string, parsed: Parsed): [number, number] | null {
   if (issue.path && parsed.doc) {
     const range = rangeOf(parsed.doc, parsePath(issue.path));

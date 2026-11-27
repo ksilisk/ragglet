@@ -4,25 +4,21 @@ export interface ProgressView {
   done: number;
   total: number;
   fraction: number;
-  /** Номер повтора с 1 и всего повторов; null — плана нет. */
+  /** One-based repeat number and total repeats; null without a plan. */
   repeat: { index: number; of: number } | null;
   elapsedS: number | null;
-  /** Осталось ≈, секунд; null — оценивать рано. */
+  /** Estimated seconds remaining; null until enough progress is available. */
   remainingS: number | null;
-  /** Скорость ≈, единиц в секунду (запросов или документов). */
+  /** Estimated queries or documents per second. */
   rate: number | null;
 }
 
-/** Меньше этого от первого события — оценка «осталось» ещё шумная. */
+/** Minimum time since the first event for a stable estimate. */
 export const ETA_MIN_WINDOW_S = 3;
 
 const seconds = (a: string, b: string | number) => (new Date(b).getTime() - new Date(a).getTime()) / 1000;
 
-/**
- * Прогресс задачи для полосы: линейная оценка по средней скорости между первым и последним
- * событием прогресса (ragglet-15, решение 5). Первое событие приходит после первой единицы
- * работы, поэтому скорость считается по done − 1 за окно first_at…updated_at.
- */
+/** Estimate from average speed between the first and latest progress events. The first event follows one unit of work, so use done - 1 over first_at...updated_at. */
 export function progressView(
   progress: S["ProgressOut"] | null | undefined,
   plan: Pick<S["RunPlanOut"], "repeats" | "queries_per_repeat"> | null | undefined,

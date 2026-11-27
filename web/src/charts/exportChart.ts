@@ -4,11 +4,7 @@ import type { Lang } from "../i18n/i18n";
 import { loadECharts, type Build } from "./load";
 import { lightTheme } from "./theme";
 
-/**
- * Экспорт графика (ragglet-32 §10, решение 3 ревью): всегда светлая тема на белом фоне, без анимации и
- * без ползунка масштаба, размер — как на экране. SVG — отдельный экземпляр с SVGRenderer (ssr), PNG —
- * canvas с двойной плотностью пикселей.
- */
+/** Export at the on-screen size, with a white background, light theme, no animation or slider. SVG uses SSR; PNG uses a 2x canvas. */
 export type ExportFormat = "svg" | "png";
 
 export function exportOption<D>(build: Build<D>, data: D, lang: Lang): EChartsOption {
@@ -18,7 +14,7 @@ export function exportOption<D>(build: Build<D>, data: D, lang: Lang): EChartsOp
     ...option,
     animation: false,
     backgroundColor: "#ffffff",
-    // ползунок масштаба в картинке не нужен; масштаб «внутри» остаётся как есть
+    // Hide the slider but preserve the selected zoom range.
     dataZoom: Array.isArray(zoom) ? zoom.filter((z) => (z as { type?: string }).type !== "slider") : zoom,
   };
 }
@@ -36,7 +32,7 @@ export async function exportChart<D>(build: Build<D>, data: D, lang: Lang, forma
     downloadBlob(new Blob([svg], { type: "image/svg+xml" }), `${name}.svg`);
     return;
   }
-  // canvas рисует только в документе: невидимый контейнер за краем экрана
+  // Canvas rendering requires an attached DOM node; place it off-screen.
   const box = document.createElement("div");
   box.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;height:${height}px`;
   document.body.appendChild(box);

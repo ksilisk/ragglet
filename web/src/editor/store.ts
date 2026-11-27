@@ -9,7 +9,7 @@ import type { LibraryKind } from "../pages/library/library";
 
 export type CheckSource = "save" | "check" | "launch" | "task";
 
-/** Последний ответ сервера о тексте: черновик после PUT, dry-run, постановка, упавшая задача. */
+/** Latest server validation from saving, dry-run, enqueue or a failed task. */
 export interface CheckResult {
   source: CheckSource;
   at: number;
@@ -36,13 +36,13 @@ export interface EditorState {
   saved: Saved;
   check: CheckResult | null;
   checkedText: string | null;
-  /** Пути, изменённые формой после последней проверки: их проблемы устарели. */
+  /** Paths edited since validation; their issues are stale. */
   touched: ReadonlySet<string>;
   tab: "form" | "yaml";
   open: Readonly<Record<string, boolean>>;
-  /** Выключенные стадии (rerank.enabled: false и т.п.) — для оглавления. */
+  /** Disabled stages for section navigation. */
   off: Readonly<Record<string, boolean>>;
-  /** Запрос «прокрутить к полю» из панели «Проверка»; seq — чтобы повторный клик сработал. */
+  /** Field navigation request; seq supports repeated clicks. */
   focus: { path: string | null; line: number | null; seq: number } | null;
 
   setText(text: string): void;
@@ -50,7 +50,7 @@ export interface EditorState {
   remove(path: Path): void;
   append(path: Path, item: unknown): void;
   removeAt(path: Path, index: number): void;
-  /** Ответ сервера с документом: обновить сохранённую версию; replace — заменить и текст. */
+  /** Update the saved version; replace also updates the current text. */
   loadSaved(doc: S["ConfigDocument"], replace: boolean): void;
   setCheck(check: CheckResult | null, text?: string): void;
   setTab(tab: "form" | "yaml"): void;
@@ -80,7 +80,7 @@ export function createEditorStore(kind: LibraryKind, doc: S["ConfigDocument"], o
   return createStore<EditorState>()((set, get) => {
     const write = (path: Path, next: (text: string) => string) => {
       const { text, parsed, touched } = get();
-      if (!parsed.doc) return; // битый YAML правится только во вкладке YAML
+      if (!parsed.doc) return; // Malformed YAML can only be edited in YAML mode.
       const out = next(text);
       if (out === text) return;
       set({ text: out, parsed: parseYaml(out), touched: new Set([...touched, formatPath(path)]) });
@@ -129,7 +129,7 @@ export interface EditorContextValue {
   store: StoreApi<EditorState>;
   registry: Registry;
   defaults: Record<string, unknown>;
-  /** Клиентские подсказки по разобранному тексту (config/hints.ts). */
+  /** Client hints derived from parsed text. */
   hints: (data: Record<string, unknown> | null) => Hint[];
 }
 

@@ -1,7 +1,7 @@
 """
-Обогащение детали запроса: оценки и заголовки из датасета прогона, тексты чанков из Qdrant.
-Источники ищутся без сети и сверяются с manifest прогона: если датасет изменился или коллекция
-пересобрана, деталь говорит об этом, а не показывает чужие данные.
+Enrich query details with dataset grades/titles and Qdrant chunk texts. Resolve sources offline and
+verify them against the run manifest; report changed datasets or rebuilt collections rather than
+showing mismatched data.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from ragglet.stores.qdrant_store_async import AsyncQdrantStore
 @dataclass(frozen=True)
 class Availability:
     available: bool
-    code: str | None = None  # почему нет: dataset.not_local, index.rebuilt, …
+    code: str | None = None  # Unavailable reason, e.g. dataset.not_local or index.rebuilt.
     message: str | None = None
 
 
@@ -37,9 +37,9 @@ AVAILABLE = Availability(True)
 
 @dataclass(frozen=True)
 class DatasetView:
-    """Что из датасета совпало с прогоном: оценки — при том же eval_sha256, заголовки — при том же корпусе."""
+    """Match grades by eval_sha256 and titles by corpus hash against the run."""
 
-    qrels: dict[str, dict[str, int]] | None  # qid -> doc_id -> оценка > 0
+    qrels: dict[str, dict[str, int]] | None  # qid to doc_id to positive relevance grade.
     titles: dict[str, str] | None
     grades: Availability
 
@@ -58,7 +58,7 @@ def _unavailable(code: str, message: str) -> DatasetView:
 
 @lru_cache(maxsize=2)
 def _parse(path: str, split: str, limit: int, stamp: tuple[int, ...]) -> _Parsed:
-    """Разбор датасета; stamp — mtime и размеры файлов: правка датасета сбрасывает кэш."""
+    """Cache parsed datasets by file mtimes and sizes; edits invalidate the cache."""
     ds = parse_dataset(Path(path), [split])
     if ds.issues:
         raise ValueError(f"dataset has {len(ds.issues)} parse errors, first: {ds.issues[0].message}")
@@ -84,12 +84,12 @@ def dataset_view(scenario: dict[str, Any], manifest: dict[str, Any] | None) -> D
     try:
         resolved = resolve_dataset(str(dataset.get("source") or "local"), str(dataset.get("id")),
                                    expected.get("revision"), offline=True)
-    except Exception as e:  # нет на диске, нет в кэше HF: сеть по клику на строку не трогаем
+    except Exception as e:  # No disk or HF cache entry: opening query details must not trigger downloads.
         return _unavailable("dataset.not_local", f"dataset is not available locally: {type(e).__name__}: {e}")
     try:
         parsed = _parse(str(resolved.path), str(dataset.get("split") or "test"), int(dataset.get("limit") or 0),
                         _stamp(resolved.path))
-    except (OSError, ValueError, KeyError, ValidationError) as e:  # битая запись корпуса — ValidationError ядра
+    except (OSError, ValueError, KeyError, ValidationError) as e:  # Malformed corpus records raise the core's ValidationError.
         return _unavailable("dataset.invalid", f"cannot read the dataset: {type(e).__name__}: {e}")
     titles = parsed.titles if parsed.corpus_sha256 == expected.get("corpus_sha256") else None
     if parsed.eval_sha256 != expected.get("eval_sha256"):
@@ -99,7 +99,7 @@ def dataset_view(scenario: dict[str, Any], manifest: dict[str, Any] | None) -> D
 
 
 class QueryInspector:
-    """Датасет и Qdrant для детали запроса; один на сервер."""
+    """Dataset and Qdrant access for query details; one instance per server."""
 
     def __init__(self, timeout_s: float):
         self.timeout_s = timeout_s
@@ -110,7 +110,7 @@ class QueryInspector:
     async def texts(
             self, record: RunRecord, manifest: dict[str, Any] | None, chunk_ids: list[str]
     ) -> tuple[dict[str, dict[str, Any]], Availability]:
-        """Payload чанков, если коллекции — та же сборка, что у прогона (built_at и профиль из manifest)."""
+        """Return chunk payloads only if built_at and profile still match the run manifest."""
         if manifest is None:
             return {}, Availability(False, "run.no_manifest", "the run has no manifest.json: index build unknown")
         if not chunk_ids:
@@ -121,7 +121,7 @@ class QueryInspector:
             return {}, Availability(False, "run.snapshot_outdated", f"the snapshot does not fit the current schema: {e}")
         index = manifest.get("index") or {}
         payloads: dict[str, dict[str, Any]] = {}
-        for target in layout.targets:  # sharded: чанк лежит в одной из целей
+        for target in layout.targets:  # Sharded storage places each chunk in one target.
             where = f"{target.endpoint}/{target.collection}"
             store = AsyncQdrantStore(target.endpoint, target.collection)
             try:

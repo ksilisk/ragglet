@@ -16,12 +16,12 @@ export function Tag({ children }: { children: ReactNode }) {
   return <Chip tone="tag">{children}</Chip>;
 }
 
-/** Чип конвейера в списке сценариев (.p, .p.on). */
+/** Pipeline chip. */
 export function PipeChip({ on, children }: { on?: boolean; children: ReactNode }) {
   return <span className={cx(s.p, on && s.on)}>{children}</span>;
 }
 
-/** Фильтр-чип над таблицей (.f, .f.on). */
+/** Table filter chip. */
 export function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" className={cx(s.f, on && s.on)} aria-pressed={on} onClick={onClick}>

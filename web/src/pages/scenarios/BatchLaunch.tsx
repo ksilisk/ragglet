@@ -19,10 +19,7 @@ type Item =
   | { id: string; status: "started"; runId: string }
   | { id: string; status: "error"; message: string };
 
-/**
- * «Запустить выбранные» (ragglet-15, решение 4): тексты из библиотеки, по одному dry-run на сценарий
- * по порядку; прошедшие ставятся в очередь в том же порядке, не прошедшие остаются со своими проблемами.
- */
+/** Validate selected scenarios sequentially, then enqueue valid entries in order; retain validation issues for the rest. */
 export function BatchLaunch({ ids, onClose }: { ids: string[]; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();

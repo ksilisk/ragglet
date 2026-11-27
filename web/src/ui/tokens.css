@@ -1,4 +1,4 @@
-/* Токены из артбордов Design-канваса ragglet-15: значения переносятся буквально. */
+/* Shared design tokens. */
 :root {
   --bg: #f4f5f7;
   --surface: #ffffff;
@@ -15,7 +15,7 @@
   --accent-hover: #1e40af;
   --accent-soft: #e8eefc;
   --accent-row: #f3f6fd;
-  /* заливка основной кнопки и текст на ней: в тёмной теме акцент для текста светлее заливки */
+  /* Primary button fill and foreground; dark-theme text accents are lighter than button fills. */
   --accent-solid: #1d4ed8;
   --accent-solid-hover: #1e40af;
   --accent-disabled: #93a9e8;
@@ -33,10 +33,7 @@
   --warn-border: #f3d48a;
   --tab-off: #b3bac3;
 
-  /*
-   * Серии графиков (ragglet-32 §2): шесть слотов, соседние чередуются по светлоте, проверены на
-   * различимость для дальтоников. Цвет закреплён за сущностью: стадией, метрикой, прогоном.
-   */
+  /* Six chart palette slots with alternating lightness. Colors stay associated with stages, metrics or runs. */
   --series-1: #285cc2;
   --series-2: #f2823b;
   --series-3: #0a978b;
@@ -80,7 +77,7 @@
   --tooltip-bg: #15181d;
   --tooltip-text: #ffffff;
 
-  /* CodeMirror: активная строка и подсветка YAML */
+  /* CodeMirror active line and YAML syntax colors. */
   --cm-active-line: #f7f9fd;
   --cm-active-gutter: #eef2fb;
   --syn-key: #1e40af;
@@ -93,10 +90,7 @@
   color-scheme: light;
 }
 
-/*
- * Тёмная тема: тот же набор токенов. Выбор пользователя — data-theme на <html>; без выбора — как в
- * системе (prefers-color-scheme).
- */
+/* Dark theme uses the same tokens. An explicit html data-theme overrides prefers-color-scheme. */
 :root[data-theme="dark"] {
   --bg: #0f1115;
   --surface: #171a20;

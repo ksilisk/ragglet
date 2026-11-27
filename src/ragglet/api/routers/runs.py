@@ -47,11 +47,11 @@ router = APIRouter(tags=["runs"])
 
 TITLE = "Scenario config is invalid"
 INCLUDE = {"summary", "manifest", "scenario"}
-MIN_COMPARE, MAX_COMPARE = 2, 6  # шесть — столько различимых слотов палитры графиков
+MIN_COMPARE, MAX_COMPARE = 2, 6  # Six distinct chart palette slots.
 
 
 def check_library_ref(ref: str | None, declared: str, field: str) -> None:
-    """Ссылка на библиотеку обязана совпадать с id в содержимом: id файла = name сценария / id профиля."""
+    """Require library IDs to match the scenario name or profile id in the submitted content."""
     if ref is not None and ref != declared:
         raise problem_error(422, "request.library_ref", "Request is invalid",
                             f"{field}={ref!r} does not match {declared!r} in the config", path=field)
@@ -62,10 +62,7 @@ def with_artifacts_dir(cfg: ScenarioConfig, artifacts_dir: Path) -> ScenarioConf
 
 
 async def library_etag(svc: Services, req: RunRequest, cfg: ScenarioConfig) -> str:
-    """
-    Версия сценария для `scenario_file`. «Повторить» присылает snapshot, а не текст файла:
-    если конфиг совпадает с файлом библиотеки, прогон поставлен с этой версией файла.
-    """
+    """Resolve the library etag for scenario_file when the submitted snapshot matches the file."""
     etag = etag_of(req.scenario)
     if req.scenario_id is None:
         return etag
@@ -109,10 +106,10 @@ def run_check(cfg: ScenarioConfig, checked: Preflight) -> RunCheck:
     responses={200: {"model": RunCheck}, 202: {"model": RunAccepted}, 422: {"model": Problem}},
 )
 async def post_run(req: RunRequest, response: Response, svc: Svc) -> RunCheck | RunAccepted:
-    """dry_run — синхронная проверка (200 или 422); иначе preflight и постановка в очередь (202)."""
+    """Validate synchronously with dry_run (200 or 422); otherwise preflight and enqueue (202)."""
     cfg = parse_config(req.scenario, ScenarioConfig, TITLE)
     check_library_ref(req.scenario_id, cfg.name, "scenario_id")
-    # серверный путь: его назначает сервер, а не клиент
+    # Only the server assigns artifact paths.
     cfg = with_artifacts_dir(cfg, svc.settings.artifacts_dir)
     checked = (await check_run(cfg)).preflight  # preflight №1; ValidationError — 422
     check = run_check(cfg, checked)
@@ -123,7 +120,7 @@ async def post_run(req: RunRequest, response: Response, svc: Svc) -> RunCheck | 
     record = await svc.registry.create_run(NewRun(
         name=cfg.name,
         scenario_id=req.scenario_id,
-        scenario=cfg.model_dump(),  # ровно то, что ляжет в scenario.snapshot
+        scenario=cfg.model_dump(),  # Match the persisted scenario.snapshot exactly.
         etag=await library_etag(svc, req, cfg),
         tags=req.tags,
         dataset=check.dataset.label,
@@ -184,20 +181,20 @@ def run_item(record: RunRecord, k: int) -> RunItem:
 async def list_runs(
         svc: Svc,
         state: TaskState | None = None,
-        scenario: Annotated[str | None, Query(description="имя сценария: история сценария")] = None,
+        scenario: Annotated[str | None, Query(description="Scenario name to filter its run history")] = None,
         scenario_id: str | None = None,
-        dataset: Annotated[str | None, Query(description="source:id — любая ревизия; с @ревизией — точная")] = None,
+        dataset: Annotated[str | None, Query(description="source:id matches any revision; append @revision for an exact match")] = None,
         collection: str | None = None,
         tag: str | None = None,
         since: datetime | None = None,
         until: datetime | None = None,
-        q: Annotated[str | None, Query(description="подстрока в id, имени, описании, тегах, датасете, коллекции")] = None,
-        sort: Annotated[str, Query(description="ключ сортировки, '-' — по убыванию; null всегда в конце")] = "-enqueued_at",
-        k: Annotated[int, Query(ge=1, description="k для ndcg и recall")] = 10,
+        q: Annotated[str | None, Query(description="Substring in ID, name, description, tags, dataset or collection")] = None,
+        sort: Annotated[str, Query(description="Sort key; prefix with '-' for descending order; nulls always last")] = "-enqueued_at",
+        k: Annotated[int, Query(ge=1, description="k for nDCG and Recall")] = 10,
         offset: Annotated[int, Query(ge=0)] = 0,
         limit: Annotated[int, Query(ge=1, le=500)] = 50,
 ) -> RunList:
-    """Реестр прогонов с колонками сводки; per-query не читается."""
+    """List run records and summary columns without reading per-query files."""
     page = await svc.registry.list_runs(RunQuery(
         scenario_id=scenario_id, name=scenario, state=state, tag=tag, since=since, until=until,
         offset=offset, limit=limit, dataset=dataset, collection=collection, text=q,
@@ -207,7 +204,7 @@ async def list_runs(
 
 
 async def scenario_file(svc: Services, record: RunRecord) -> ScenarioFile | None:
-    """Файл сценария библиотеки против версии, с которой прогон поставлен."""
+    """Compare the library scenario with the version used to enqueue the run."""
     if record.scenario_id is None or record.etag is None:
         return None
     entry = await anyio.to_thread.run_sync(svc.scenarios.find, record.scenario_id)
@@ -244,11 +241,10 @@ async def run_status(svc: Services, record: RunRecord, include: Collection[str] 
 @router.get("/runs/compare", responses={404: {"model": Problem}, 422: {"model": Problem}})
 async def compare(
         svc: Svc,
-        ids: Annotated[str, Query(description="2–6 id прогонов через запятую; первый — базовый")],
+        ids: Annotated[str, Query(description="2–6 comma-separated run IDs; the first is the baseline")],
 ) -> RunCompare:
-    """
-    Сравнение прогонов: различия snapshot и manifest по классам data / config / env (compare_trees)
-    и вердикт сопоставимости. Объявлен до /runs/{run_id}, иначе «compare» ушёл бы туда как id.
+    """Compare snapshot/manifest data, config and environment differences and report comparability.
+    Register before /runs/{run_id} so compare is not treated as an ID.
     """
     names = [part.strip() for part in ids.split(",") if part.strip()]
     if not MIN_COMPARE <= len(names) <= MAX_COMPARE or len(set(names)) != len(names):
@@ -258,8 +254,8 @@ async def compare(
     manifests = [await svc.registry.manifest(record.id) for record in records]
     summaries = [await svc.registry.summary(record.id) for record in records]
     missing = [record.id for record, manifest in zip(records, manifests, strict=True) if manifest is None]
-    # без manifest хоть у одного сравнивается только конфиг: None против manifest объявил бы датасеты
-    # разными без оснований. record.scenario — это cfg.model_dump(), как scenario.snapshot.json
+    # Without all manifests, compare configs only; treating a missing manifest as data would
+    # invent dataset differences. record.scenario matches scenario.snapshot.json.
     trees = [{"scenario": record.scenario, **({} if missing else manifest or {})}
              for record, manifest in zip(records, manifests, strict=True)]
     spreads = compare_trees(trees)
@@ -284,7 +280,7 @@ async def compare(
 
 @router.get("/runs/{run_id}", responses={404: {"model": Problem}})
 async def get_run(run_id: str, svc: Svc, include: Annotated[str | None, Query()] = None) -> RunStatus:
-    """Лёгкий статус для опроса раз в секунду; тяжёлое — через include=summary,manifest,scenario."""
+    """Return lightweight polling status; include=summary,manifest,scenario adds heavy data."""
     return await run_status(svc, await _record(svc, run_id), parse_include(include, INCLUDE))
 
 

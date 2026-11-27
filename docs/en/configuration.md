@@ -100,8 +100,6 @@ The latter two require at least two `backends`. Shards are selected by hashing
 with `params.backend_ref`; the storage mode does not choose a retrieval strategy.
 
 A native Qdrant cluster remains one endpoint to Ragglet (`single`).
-See the [cluster](../../docker/cluster/README.en.md)
-and [fanout](../../docker/fanout/README.en.md) examples.
 
 ## Failures and timeouts
 

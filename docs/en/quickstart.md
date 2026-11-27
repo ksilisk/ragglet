@@ -114,10 +114,5 @@ addresses in the profile and scenario. Set `RAGGLET_QDRANT_ENDPOINTS` and
 `RAGGLET_REDIS_URL` before starting to show them in the UI. Point the client at
 another server with `--api URL` or `RAGGLET_API_URL`.
 
-## Multiple sources
-
-The [Qdrant cluster](../../docker/cluster/README.en.md) and
-[fanout](../../docker/fanout/README.en.md) examples have separate instructions and checks.
-
 Next: [your own data](datasets.md), [scenario configuration](configuration.md),
 and [interpreting results](results.md).

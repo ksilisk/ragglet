@@ -11,7 +11,7 @@ class CrossEncoderReranker:
         from sentence_transformers import CrossEncoder
 
         self.model = CrossEncoder(model_name, revision=revision)
-        # CrossEncoder, в отличие от SentenceTransformer, не дописывает организацию к короткому имени
+        # Unlike SentenceTransformer, CrossEncoder does not expand short names with an organization.
         self.revision = cached_model_revision(model_name, revision)
         self._lane = Lane()
 

@@ -11,7 +11,7 @@
 Для Docker:
 
 ```sh
-docker compose -f docker/docker-compose.yaml logs ragglet
+docker compose -f compose.yaml logs ragglet
 ```
 
 На macOS проверьте **Enable host networking** в Docker Desktop и перезапустите его.

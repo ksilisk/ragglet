@@ -1,3 +1,4 @@
+# Test fixture: index for the small local demo dataset.
 id: "demo"
 dataset:
   source: "local"

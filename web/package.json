@@ -2,7 +2,7 @@
   "name": "ragglet-web",
   "private": true,
   "version": "0.1.0",
-  "description": "Веб-интерфейс стенда ragglet (ragglet-31)",
+  "description": "Web UI for Ragglet retrieval experiments",
   "type": "module",
   "engines": {
     "node": ">=22"

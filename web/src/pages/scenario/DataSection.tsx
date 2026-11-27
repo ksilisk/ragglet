@@ -29,7 +29,7 @@ export function useSelectedCollection(): Collection | null {
   );
 }
 
-/** Строка о коллекции под выбором, как на артборде: состояние · points · датасет · модель · chunking · собрана · профиль. */
+/** Collection summary: state, points, dataset, model, chunking, build time and profile. */
 export function CollectionLine({ c }: { c: Collection }) {
   const t = useT();
   const meta = c.ragglet ?? {};

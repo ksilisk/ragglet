@@ -1,7 +1,7 @@
 import { cx } from "./cx";
 import s from "./kit.module.css";
 
-/** Переключатель из двух-трёх вариантов: «линии | столбики», «doc | chunk». */
+/** Compact selector for two or three display options. */
 export function Segmented<T extends string>({ items, value, onChange, label }: {
   items: Array<{ id: T; label: string }>;
   value: T;

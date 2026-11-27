@@ -6,10 +6,7 @@ import type { ChartTheme } from "../theme";
 import { asParams, base, legend, tipRow, tipTitle, tooltip, valueAxis } from "./common";
 import { axisMs } from "./stageBar";
 
-/**
- * Распределение lat_total_ms — CDF (ragglet-32 §6): повторы наложением без перекрытия столбиков,
- * перцентиль читается по оси y, ступенька таймаутов у бюджета видна сразу.
- */
+/** Overlay latency CDFs across repeats. Percentiles use the y-axis; timeout clusters appear near the budget. */
 export interface CdfSeries {
   name: string;
   slot: number;
@@ -24,7 +21,7 @@ export interface LatencyCdfData {
 
 export function latencyCdfOption(d: LatencyCdfData, theme: ChartTheme): EChartsOption {
   const slowest = Math.max(0, ...d.series.flatMap((s) => s.points.map(([x]) => x)));
-  // бюджет — линия, только если запросы к нему подходят: иначе он растянул бы ось и сжал кривые
+  // Show the budget only near observed latencies to avoid compressing the curves.
   const budget = d.budgetMs !== null && slowest >= d.budgetMs * 0.5 ? d.budgetMs : null;
   const series: LineSeriesOption[] = d.series.map((s, i) => ({
     type: "line",

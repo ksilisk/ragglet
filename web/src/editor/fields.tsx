@@ -13,7 +13,7 @@ const spanClass = (span?: Span) => (span === 2 ? s.span2 : span === 3 ? s.span3 
 
 const show = (v: unknown) => (v === null || v === undefined ? "" : Array.isArray(v) ? v.join(", ") : String(v));
 
-/** Подпись, контрол, проблемы проверки и подсказки у поля; id — для прокрутки из панели «Проверка». */
+/** Field label, control, issues and hints; the ID supports navigation from the problems panel. */
 export function FieldShell({ path, label, children, span, extra, resettable = true }: {
   path: string;
   label: ReactNode;
@@ -75,7 +75,7 @@ function useControl(path: string) {
   };
 }
 
-/** Строка. Пустое значение при уходе с поля удаляет ключ (optional): так ключ не прыгает в конец секции при наборе. */
+/** Remove empty optional values on blur so typing does not move the key to the section's end. */
 export function TextField({ path, label, mono, placeholder, span, optional = true, list, readOnly: forceRO, extra }: {
   path: string;
   label: ReactNode;
@@ -106,7 +106,7 @@ export function TextField({ path, label, mono, placeholder, span, optional = tru
   );
 }
 
-/** Число: черновик ввода живёт локально («1.», «-»), в текст попадает только число. */
+/** Keep partial numeric input locally; write only valid numbers to YAML. */
 export function NumberField({ path, label, min, integer = true, span, placeholder, unit }: {
   path: string;
   label: ReactNode;
@@ -169,7 +169,7 @@ export function SelectField({ path, label, options, span, mono, onPick }: {
   options: ReadonlyArray<string | Option>;
   span?: Span;
   mono?: boolean;
-  /** Своя запись вместо set(value): например, переключение режима со связанными полями. */
+  /** Custom update for changes involving multiple fields, such as switching modes. */
   onPick?: (value: string) => void;
 }) {
   const t = useT();
@@ -233,7 +233,7 @@ export function FieldMessages({ path }: { path: string }) {
   );
 }
 
-/** Набор значений из допустимых: метрики, latency_steps. */
+/** Multi-select for metrics and latency_steps. */
 export function CheckSetField({ path, label, options, disabled, span }: {
   path: string;
   label: ReactNode;
@@ -275,7 +275,7 @@ export function CheckSetField({ path, label, options, disabled, span }: {
   );
 }
 
-/** Список чисел чипами (.kchip): metrics.quality.k. */
+/** Numeric chips for metrics.quality.k. */
 export function NumberListField({ path, label, bad, min = 1, span }: {
   path: string;
   label: ReactNode;
@@ -331,7 +331,7 @@ export function NumberListField({ path, label, bad, min = 1, span }: {
   );
 }
 
-/** Список чисел строкой «50, 95, 99»: percentiles. */
+/** Comma-separated numbers for percentiles. */
 export function NumberCsvField({ path, label, span }: { path: string; label: ReactNode; span?: Span }) {
   const t = useT();
   const c = useControl(path);
@@ -367,7 +367,7 @@ export function NumberCsvField({ path, label, span }: { path: string; label: Rea
   );
 }
 
-/** Теги чипами: tags в шапке. */
+/** Header tag chips. */
 export function TagsField({ path }: { path: string }) {
   const t = useT();
   const c = useControl(path);

@@ -10,7 +10,7 @@ DatasetCheck = Callable[[ParsedDataset], Iterable[Issue]]
 
 
 def _judgments(ds: ParsedDataset) -> Iterator[tuple[str, str, QrelRecord]]:
-    """(split, место в файле, запись) по всем qrels."""
+    """Yield (split, file location, record) across all qrels."""
     for split, records in ds.qrels.items():
         rel = ds.qrels_files[split]
         for record in records:
@@ -113,7 +113,7 @@ def qrels_no_relevant(ds: ParsedDataset) -> Iterator[Issue]:
             if record.grade > 0:
                 relevant.add(record.qid)
         if not relevant:
-            continue  # пустой split целиком — ошибка split.empty
+            continue  # An entirely empty split produces split.empty.
         for qid, line in first_line.items():
             if qid not in relevant:
                 yield warning(
@@ -145,7 +145,9 @@ DATASET_CHECKS: list[DatasetCheck] = [
 
 
 def validate_dataset(root: Path, splits: list[str] | None, label: str) -> tuple[ParsedDataset, list[Issue]]:
-    """Разбор + все проверки. Ошибки — ValidationError, иначе (датасет, предупреждения)."""
+    """
+    Parse and validate; raise ValidationError on errors, otherwise return dataset and warnings.
+    """
     ds = parse_dataset(root, splits)
     issues = list(ds.issues)
     if not any(i.code == "file.missing" for i in issues):

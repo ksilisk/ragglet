@@ -18,7 +18,7 @@ from ragglet.retrieval.merge import (
 from ragglet.retrieval.sources import active_sources
 from ragglet.retrieval.timing import RetrievalTimings
 
-# стратегии, которые умеет retrieve_items; схема знает и cascade
+# Strategies implemented by retrieve_items; the schema also accepts cascade.
 IMPLEMENTED_STRATEGIES = ("single", "fanout_merge")
 
 
@@ -62,9 +62,7 @@ async def retrieve_items(
     timings: RetrievalTimings | None = None,
     diagnostics: RetrievalDiagnostics | None = None,
 ) -> list[RetrievedItem]:
-    """
-    Возвращает retrieved items with payloads.
-    """
+    """Return retrieved items with payloads."""
     strategy = cfg.retrieval.strategy
     top_k = cfg.retrieval.top_k
     sources = active_sources(cfg.retrieval)
@@ -82,8 +80,8 @@ async def retrieve_items(
     async def query_source(index: int, source: SourceSpec):
         nonlocal failed_fast
         if wait_scope.cancel_called:
-            return []  # последовательный fanout не запускает следующие источники после отказа
-        diagnostics.sources[index] = "cancelled"  # при отмене await успешного ответа нет
+            return []  # Sequential fanout stops launching sources after a failure.
+        diagnostics.sources[index] = "cancelled"  # A cancelled await produced no successful response.
         try:
             with timings.source(index):
                 if source.kind == "vector":
@@ -113,7 +111,7 @@ async def retrieve_items(
             else:
                 tasks = [(s.name, (lambda i=i, s=s: query_source(i, s))) for i, s in enumerate(sources)]
                 await run_sources(tasks, parallel=cfg.retrieval.async_enabled)
-        # Внешняя отмена/total_ms имеют приоритет над возвратом частичной выдачи.
+        # External cancellation and total_ms take precedence over partial results.
         await anyio.lowlevel.checkpoint()
         if wait_scope.cancel_called and not failed_fast:
             for index, status in diagnostics.sources.items():
@@ -148,14 +146,12 @@ async def retrieve_items(
                                             normalize=cfg.retrieval.merge.normalize)
             else:
                 raise NotImplementedError("Only 'rrf', 'interleave' or 'weighted_sum' merge methods are implemented")
-    await anyio.lowlevel.checkpoint()  # доставляем внешнюю отмену до возврата результата
+    await anyio.lowlevel.checkpoint()  # Deliver external cancellation before returning results.
     diagnostics.status = "complete" if complete else "partial"
     return merged
 
 
 async def retrieve_ids(cfg: ScenarioConfig, backends: BackendRegistry, query_text: str, vec: list[float]) -> list[str]:
-    """
-    Возвращает список retrieved chunk_id (внутренние id чанков; метрики считаются по doc_id).
-    """
+    """Return internal chunk IDs; quality metrics use their document IDs."""
     retrieved_items = await retrieve_items(cfg, backends, query_text, vec)
     return [it.chunk_id for it in retrieved_items]

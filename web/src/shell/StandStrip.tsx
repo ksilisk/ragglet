@@ -8,7 +8,7 @@ import { Dot } from "../ui/Chip";
 import { KIND_LABEL, taskHref } from "../ui/states";
 import s from "./shell.module.css";
 
-/** Полоса стенда в шапке: текущая задача, очередь, доступность Qdrant и Redis. */
+/** Header status: current task, queue, Qdrant and Redis availability. */
 export function StandStrip() {
   const t = useT();
   const tasks = useTasks();

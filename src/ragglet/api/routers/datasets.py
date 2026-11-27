@@ -22,7 +22,7 @@ def _is_beir(path: Path) -> bool:
 
 
 def local_datasets(roots: list[Path]) -> list[LocalDataset]:
-    """BEIR-каталоги под корнями, без разбора файлов; id — путь так, как его писать в dataset.id."""
+    """List BEIR directories without parsing files; IDs are paths suitable for dataset.id."""
     found: dict[str, LocalDataset] = {}
     for root in roots:
         level = [root] if root.is_dir() else []
@@ -45,7 +45,7 @@ def _library_hf(svc: Services) -> dict[str, list[str]]:
 
 @router.get("/datasets")
 async def list_datasets(svc: Svc) -> DatasetList:
-    """Локальные датасеты под корнями сервера и hf-id из библиотеки и метаданных коллекций."""
+    """List local datasets and HF IDs referenced by the library or collection metadata."""
     settings = svc.settings
     local = await anyio.to_thread.run_sync(local_datasets, settings.dataset_roots)
     seen = await anyio.to_thread.run_sync(_library_hf, svc)

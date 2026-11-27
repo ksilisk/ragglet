@@ -24,7 +24,7 @@ REBUILD_HINT = "Rebuild the index: ragglet index build <index_profile.yaml>"
 SERVICE_TIMEOUT_S = 2.0
 
 # -----------------------
-# Проверки только по конфигу: до клиентов, датасета и моделей
+# Config-only checks, before clients, datasets or models are loaded.
 # -----------------------
 
 ScenarioCheck = Callable[[ScenarioConfig, StorageLayout], Iterable[Issue]]
@@ -32,7 +32,7 @@ ScenarioCheck = Callable[[ScenarioConfig, StorageLayout], Iterable[Issue]]
 
 def _used_sources(cfg: ScenarioConfig) -> list[tuple[int, RetrievalSourceConfig]]:
     sources = list(enumerate(cfg.retrieval.sources))
-    return sources[:1] if cfg.retrieval.strategy == "single" else sources  # single берёт sources[0]
+    return sources[:1] if cfg.retrieval.strategy == "single" else sources  # single uses sources[0].
 
 
 def retrieval_strategy_implemented(cfg: ScenarioConfig, layout: StorageLayout) -> Iterator[Issue]:
@@ -74,7 +74,7 @@ SCENARIO_CHECKS: list[ScenarioCheck] = [
 
 
 def check_scenario(cfg: ScenarioConfig) -> StorageLayout:
-    """То, что схема пропускает, а прогон не умеет: форма storage, реализованные backends и стратегии."""
+    """Reject schema-valid storage layouts, backends and strategies unsupported by the runner."""
     layout = build_storage_layout(cfg.storage)
     raise_on_errors(
         f"Scenario {cfg.name!r} uses unsupported settings",
@@ -83,7 +83,7 @@ def check_scenario(cfg: ScenarioConfig) -> StorageLayout:
     return layout
 
 # -----------------------
-# Совместимость с индексом
+# Index compatibility
 # -----------------------
 
 
@@ -92,8 +92,8 @@ class IndexContext:
     cfg: ScenarioConfig
     layout: StorageLayout
     dataset: EvalDataset
-    collections: dict[str, CollectionInfo | None]  # target id -> состояние коллекции, None — её нет
-    metadata: dict[str, dict[str, Any] | None]  # target id -> метаданные ragglet
+    collections: dict[str, CollectionInfo | None]  # Target ID to collection state; None means absent.
+    metadata: dict[str, dict[str, Any] | None]  # Target ID to Ragglet metadata.
 
     def complete_targets(self) -> Iterator[tuple[StorageTarget, dict[str, Any]]]:
         for target in self.layout.targets:
@@ -235,13 +235,13 @@ def merge_score_direction(ctx: IndexContext) -> Iterator[Issue]:
 @dataclass(frozen=True)
 class Preflight:
     dataset: EvalDataset
-    index: dict[str, Any]  # метаданные ragglet primary target (у всех targets сборки они равны)
-    params: dict[str, Any]  # параметры коллекции primary target
-    warnings: list[Issue]  # датасета и индекса
-    collections: dict[str, CollectionInfo] = field(default_factory=dict)  # target id -> состояние коллекции
+    index: dict[str, Any]  # Primary target metadata; identical across targets in a build.
+    params: dict[str, Any]  # Primary target collection parameters.
+    warnings: list[Issue]  # Dataset and index.
+    collections: dict[str, CollectionInfo] = field(default_factory=dict)  # Target ID to collection state.
 
     def manifest(self) -> dict[str, Any]:
-        """Только то, чего нет в scenario.snapshot."""
+        """Return metadata not already stored in scenario.snapshot."""
         return {
             "dataset": {
                 "revision": self.dataset.revision,
@@ -266,7 +266,9 @@ class Preflight:
 async def _reach_services(
         cfg: ScenarioConfig, layout: StorageLayout, stores: Mapping[str, Any]
 ) -> dict[str, CollectionInfo | None]:
-    """Состояние коллекций целей; недоступный Qdrant или Redis — ошибка конфига, до побочных эффектов."""
+    """
+    Check target collections; unavailable Qdrant or Redis fails validation before side effects.
+    """
     collections: dict[str, CollectionInfo | None] = {}
     issues: list[Issue] = []
     for target in layout.targets:
@@ -287,7 +289,10 @@ async def _reach_services(
 
 
 async def preflight(cfg: ScenarioConfig, stores: Mapping[str, Any]) -> Preflight:
-    """Конфиг, датасет сценария, доступность сервисов и совместимость с индексом в `stores` (target id -> store)."""
+    """
+    Validate config, dataset, service availability and index compatibility in stores (target ID to
+    store).
+    """
     layout = check_scenario(cfg)
     dataset = load_eval_dataset(cfg.dataset)
     collections = await _reach_services(cfg, layout, stores)

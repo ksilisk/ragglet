@@ -1,8 +1,6 @@
-"""
-Настоящий воркер и ядро: сборка `demo` во временную коллекцию и прогон по ней. Нужны Qdrant на
-localhost:6333 и модель all-MiniLM-L6-v2 (скачается с Hub при первом запуске); без Qdrant тест
-пропускается.
-"""
+"""Real worker and core: build demo into a temporary collection and run against it.
+Requires Qdrant at localhost:6333 and all-MiniLM-L6-v2 (downloaded on first use).
+Skips when Qdrant is unavailable."""
 from __future__ import annotations
 
 import json
@@ -61,7 +59,7 @@ async def _finish(jobs: ProcessJobManager, ref: TaskRef, timeout: float = 600):
 
 
 async def test_build_then_run_on_the_real_core(tmp_path, collection, monkeypatch):
-    monkeypatch.chdir(ROOT)  # относительный tests/fixtures/datasets/demo — как у сервера, запущенного из корня
+    monkeypatch.chdir(ROOT)  # Resolve the demo fixture path from the repository root.
     registry = InMemoryRegistry(tmp_path / "runs")
     profile = _config("tests/fixtures/configs/indexes/demo.yaml", storage={"endpoint": QDRANT, "collection": collection})
     scenario = _config(
@@ -77,12 +75,12 @@ async def test_build_then_run_on_the_real_core(tmp_path, collection, monkeypatch
 
     async with ProcessJobManager(registry, cancel_grace_s=5, builds_dir=tmp_path / "builds") as jobs:
         await jobs.submit(build)
-        await jobs.submit(run)  # ждёт сборку в очереди
+        await jobs.submit(run)  # Queue behind the build.
         built = await _finish(jobs, build.ref)
         ran = await _finish(jobs, run.ref)
 
         await jobs.submit(long)
-        with anyio.fail_after(120):  # первый повтор записан, идёт второй
+        with anyio.fail_after(120):  # First repeat written; second underway.
             while (progress := (await jobs.status(long.ref)).progress) is None or progress.done <= 150:
                 await anyio.sleep(0.2)
         await jobs.cancel(long.ref)
@@ -96,7 +94,7 @@ async def test_build_then_run_on_the_real_core(tmp_path, collection, monkeypatch
     assert len(summary) == 1
     assert (run.run_dir / "manifest.json").exists()
 
-    # отмена настоящего прогона — штатная, без SIGKILL: воркер успел записать итог
+    # Graceful cancellation lets the worker write its outcome without SIGKILL.
     assert cancelled.state is TaskState.CANCELLED, (long.run_dir / files.LOG).read_text()
     assert files.read_outcome(long.run_dir).state is TaskState.CANCELLED
     assert 150 < cancelled.progress.done < cancelled.progress.total

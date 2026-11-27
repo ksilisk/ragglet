@@ -6,7 +6,7 @@ from typing import Any
 
 from ragglet.core.issues import Issue, error, raise_on_errors
 
-# схема конфига знает и другие типы, но реализован только qdrant
+# The schema accepts other storage types; only Qdrant is implemented.
 IMPLEMENTED_BACKENDS = {"qdrant"}
 
 
@@ -16,7 +16,7 @@ class StorageTarget:
     type: str
     endpoint: str
     collection: str
-    path: str = "storage"  # где цель в конфиге: storage.backend, storage.backends[1]
+    path: str = "storage"  # Config location, e.g. storage.backend or storage.backends[1].
 
 
 @dataclass(frozen=True)

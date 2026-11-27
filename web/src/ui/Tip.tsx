@@ -2,7 +2,7 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import type { ReactNode } from "react";
 import s from "./kit.module.css";
 
-/** Подсказка по наведению и фокусу: определения метрик, полные хэши. Провайдер — в main.tsx. */
+/** Hover/focus tooltip for metric definitions and full hashes; provider lives in main.tsx. */
 export function Tip({ content, children }: { content: ReactNode; children: ReactNode }) {
   return (
     <Tooltip.Root>
@@ -16,7 +16,7 @@ export function Tip({ content, children }: { content: ReactNode; children: React
   );
 }
 
-/** Значок ⓘ с подсказкой — кнопка, чтобы до неё доходил фокус с клавиатуры. */
+/** Use a button so the info tooltip is keyboard-focusable. */
 export function InfoTip({ content, label }: { content: ReactNode; label: string }) {
   return (
     <Tip content={content}>

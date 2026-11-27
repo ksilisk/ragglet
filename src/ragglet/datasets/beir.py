@@ -20,7 +20,7 @@ class BeirDocument:
 
 
 def document_text(doc: BeirDocument) -> str:
-    """Текст, который индексируется: title + text."""
+    """Return the indexed text: title plus text."""
     return f"{doc.title}\n\n{doc.text}".strip() if doc.title else doc.text
 
 
@@ -49,8 +49,8 @@ class QrelRecord:
 @dataclass
 class ParsedDataset:
     """
-    Разобранный BEIR-датасет без текстов документов: id, номера строк и хэш корпуса.
-    `issues` — ошибки разбора; правила целостности живут в `datasets/checks.py`.
+    Parsed BEIR metadata without document texts: IDs, line numbers and corpus hash. issues contains
+    parse errors; integrity rules live in datasets/checks.py.
     """
 
     root: Path
@@ -97,7 +97,7 @@ def _field(obj: dict[str, Any], key: str) -> str:
 
 
 def _iter_records(path: Path, rel: str, issues: list[Issue]) -> Iterator[tuple[int, str, dict]]:
-    """(номер строки, _id, объект) для каждой корректной записи jsonl."""
+    """Yield (line number, _id, object) for each valid JSONL record."""
     with _open_text(path) as f:
         for line_no, line in enumerate(f, start=1):
             line = line.strip()
@@ -134,7 +134,7 @@ def _corpus_path(root: Path) -> Path | None:
 
 
 def read_corpus(root: Path) -> Iterator[BeirDocument]:
-    """Документы корпуса в порядке файла; битая запись — ошибка, а не пропуск."""
+    """Read documents in file order; malformed records raise errors rather than being skipped."""
     path = _corpus_path(root)
     if path is None:
         raise FileNotFoundError(f"BEIR corpus not found in {root}: tried corpus.jsonl, corpus.jsonl.gz")
@@ -157,8 +157,8 @@ def available_splits(root: Path) -> list[str]:
 
 def _parse_qrels(path: Path, rel: str, issues: list[Issue]) -> list[QrelRecord]:
     """
-    BEIR tsv `query-id corpus-id score` (заголовок допустим только первой строкой)
-    или TREC `qid 0 docid rel`.
+    Read BEIR TSV (query-id corpus-id score; header only on the first line) or TREC (qid 0 docid
+    rel).
     """
     out: list[QrelRecord] = []
     first = True
@@ -189,7 +189,7 @@ def _parse_qrels(path: Path, rel: str, issues: list[Issue]) -> list[QrelRecord]:
 
 
 def parse_dataset(root: Path, splits: list[str] | None = None) -> ParsedDataset:
-    """Разбирает corpus, queries и qrels выбранных split (None — все найденные)."""
+    """Parse corpus, queries and qrels for selected splits, or all splits if None."""
     issues: list[Issue] = []
 
     corpus: list[DocRecord] = []

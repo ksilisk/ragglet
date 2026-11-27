@@ -22,7 +22,7 @@ export function LinkButton({ variant, small, className, ...rest }: Look & LinkPr
   return <Link className={classes({ variant, small }, className)} {...rest} />;
 }
 
-/** Ссылка на файл API (скачивание): обычный <a>, роутер его не перехватывает. */
+/** Use a native download link so the router does not intercept API files. */
 export function FileButton({ href, children, small }: { href: string; children: ReactNode; small?: boolean }) {
   return (
     <a className={classes({ small })} href={href} download>

@@ -28,11 +28,7 @@ export function useLibraryDocument(kind: LibraryKind, id: string) {
   });
 }
 
-/**
- * Команды страницы редактора: сохранить (PUT с etag, 409 → диалог), проверить (dry-run без
- * сохранения), «Сохранить как…», сбросить, экспорт, удалить; синхронизация с файлом на диске и защита
- * несохранённых правок при уходе со страницы.
- */
+/** Editor commands, etag conflict handling, file synchronization and unsaved-change protection. */
 export function useEditorPage(store: StoreApi<EditorState>, kind: LibraryKind, server: S["ConfigDocument"] | undefined) {
   const t = useT();
   const qc = useQueryClient();
@@ -51,14 +47,14 @@ export function useEditorPage(store: StoreApi<EditorState>, kind: LibraryKind, s
   const leaving = useRef(false);
   const docKey = kind === "scenario" ? keys.scenario(id) : keys.profile(id);
 
-  // Файл на диске изменился (IDE, git): без правок — тихо перечитать, с правками — плашка.
+  // Reload external file changes when clean; otherwise show a notification.
   useEffect(() => {
     if (!server || server.etag === savedEtag) return;
     if (!isDirty(store.getState())) store.getState().loadSaved(server, true);
     else setExternal(server);
   }, [server, savedEtag, store]);
 
-  // Несохранённые правки: уход по ссылке спрашивает, закрытие вкладки — браузерное предупреждение.
+  // Confirm navigation with unsaved edits; use the browser warning when closing the tab.
   const blocker = useBlocker(({ currentLocation, nextLocation }) => !leaving.current && isDirty(store.getState()) && currentLocation.pathname !== nextLocation.pathname);
   useEffect(() => {
     if (blocker.state !== "blocked") return;
@@ -91,7 +87,7 @@ export function useEditorPage(store: StoreApi<EditorState>, kind: LibraryKind, s
     }
   }, []);
 
-  /** Сохранить, если есть правки: шаг save автомата запуска. */
+  /** Save pending edits as part of the launch flow. */
   const doSave = useCallback(async (): Promise<SaveStep> => {
     if (!isDirty(store.getState())) return { kind: "saved", valid: store.getState().saved.valid };
     const out = await save(store);

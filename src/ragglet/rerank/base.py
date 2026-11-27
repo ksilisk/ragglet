@@ -13,7 +13,7 @@ class RerankedItem:
 
 
 class Reranker(Protocol):
-    revision: str | None  # разрешённая ревизия модели; None, если модели нет
+    revision: str | None  # Resolved model revision; None if no model is used.
 
     async def rerank(
         self,

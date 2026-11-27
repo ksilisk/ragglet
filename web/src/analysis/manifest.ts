@@ -1,9 +1,6 @@
 import { msg } from "../i18n/i18n";
 
-/**
- * manifest.json прогона (ragglet-17/23) в виде, удобном для «Условий»: что где лежит, без
- * интерпретации сверх ragglet-23. Пустые поля — null; у прогонов до ragglet-23 секций меньше.
- */
+/** Read manifest fields for the conditions tab. Missing fields in older manifests remain null. */
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : null);
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
@@ -112,7 +109,7 @@ export function manifestFacts(manifest: Obj | null | undefined): ManifestFacts |
   };
 }
 
-/** Поля build_env, которые отличаются от окружения прогона: «≠ прогону» в «Условиях». */
+/** Build environment fields that differ from the run environment. */
 export function envDiffers(build: EnvFacts | null, run: EnvFacts | null): Set<keyof EnvFacts> {
   const out = new Set<keyof EnvFacts>();
   if (!build || !run) return out;
@@ -124,14 +121,11 @@ export function envDiffers(build: EnvFacts | null, run: EnvFacts | null): Set<ke
 
 export interface DerivedWarning {
   code: string;
-  text: string; // msg(): перевод при выводе
+  text: string; // Translate msg() values when rendering.
   vars: Record<string, string | number>;
 }
 
-/**
- * Предупреждения, которые видны по manifest (ragglet-23): коллекция не green, HNSW не построен
- * (indexed_vectors = 0 при points > 0 — поиск полным перебором), commit неизвестен.
- */
+/** Manifest warnings: non-green collection, no HNSW index (points > 0 but indexed_vectors = 0), or unknown commit. */
 export function derivedWarnings(facts: ManifestFacts | null): DerivedWarning[] {
   if (!facts) return [];
   const out: DerivedWarning[] = [];

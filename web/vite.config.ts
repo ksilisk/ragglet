@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-// В разработке UI ходит в API через прокси: origin один, CORS не нужен (ragglet-28 §12).
+// Proxy the API in development to keep requests same-origin.
 const api = process.env.RAGGLET_API_URL ?? "http://127.0.0.1:8000";
 
 export default defineConfig({
@@ -9,8 +9,8 @@ export default defineConfig({
   server: {
     proxy: { "/v1": { target: api, changeOrigin: false } },
   },
-  // Зависимости ленивых страниц — заранее: иначе dev-сервер пересобирает их на лету, и в странице
-  // оказываются две копии React.
+  // Prebundle lazy-page dependencies to avoid on-demand rebuilds loading two React copies.
+
   optimizeDeps: {
     include: [
       "@radix-ui/react-dialog",

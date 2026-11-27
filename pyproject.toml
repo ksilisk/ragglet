@@ -1,7 +1,7 @@
 [project]
 name = "ragglet"
 version = "0.1.0"
-description = "RAG benchmarking playground (NIR2/VKR)"
+description = "Reproducible retrieval experiments for RAG"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
@@ -76,12 +76,12 @@ where = ["src"]
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-extend-include = ["ragglet"]  # клиент в корне: файл без расширения
-per-file-target-version = { "ragglet" = "py39" }  # системный python3 macOS
+extend-include = ["ragglet"]  # The root CLI has no file extension.
+per-file-target-version = { "ragglet" = "py39" }  # Support the macOS system Python.
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
-ignore = ["E501"]  # длину строк держим в line-length, но не падаем по E501
+ignore = ["E501"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

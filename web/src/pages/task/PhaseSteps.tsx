@@ -7,7 +7,7 @@ import s from "./task.module.css";
 
 const ORDER: Array<Exclude<Phase, "done">> = ["queued", "preparing", "progress", "finishing"];
 
-/** Шаги «В очереди → Подготовка → Запросы → Завершение» (артборд RunRunning). */
+/** Task phase steps: queued, preparing, progress and finishing. */
 export function PhaseSteps({ kind, state, progress, details }: {
   kind: S["TaskKind"];
   state: S["TaskState"];

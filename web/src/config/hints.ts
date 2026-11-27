@@ -1,10 +1,7 @@
 import { msg, type Vars } from "../i18n/i18n";
 import { getAt } from "./paths";
 
-/**
- * Подсказка формы: только показывается, ничего не блокирует; валидность решает сервер. message —
- * шаблон msg("… {depth} …"), числа — в vars; при выводе t(hint.message, hint.vars).
- */
+/** Non-blocking form hint; the server decides validity. Translate message templates with their vars when rendering. */
 export interface Hint {
   path: string;
   severity: "warning" | "info";
@@ -29,7 +26,7 @@ export interface FinalDepth {
   parts: Array<[string, number]>;
 }
 
-/** Глубина финального списка — так же, как её считает валидатор схемы. */
+/** Final result depth, matching the schema validator. */
 export function finalDepth(data: Data, defaults: Data): FinalDepth {
   const topK = num(data, "retrieval.top_k", num(defaults, "retrieval.top_k", 30));
   const parts: Array<[string, number]> = [["retrieval.top_k", topK]];

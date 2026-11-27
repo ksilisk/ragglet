@@ -97,7 +97,7 @@ def test_every_chunk_of_relevant_doc_counts_at_chunk_level():
 
 
 def test_passage_granular_dataset_levels_coincide():
-    # один документ = один чанк (passage-датасет или chunking.method=none)
+    # One document per chunk: passage datasets or chunking.method=none.
     row = evaluate_quality(ALL_LEVELS, _items("a#0", "b#0", "c#0"), {"b": 1, "c": 2})
 
     for name in ALL_LEVELS.chunk:
@@ -118,7 +118,7 @@ def test_graded_qrels_count_as_relevant_for_binary_metrics():
     assert precision_at_k(Ranking(grades=[1], ideal=[1]), 3) == pytest.approx(1 / 3)
 
 
-# пример из docs/ru/metrics.md: нужны A, D (оценка 2) и B, C (оценка 1)
+# Metrics guide example: A and D have grade 2; B and C have grade 1.
 GRADED = {"A": 2, "D": 2, "B": 1, "C": 1}
 ALL_DOC_METRICS = ["ndcg", "recall", "hit", "mrr", "precision", "r_cap"]
 
@@ -127,7 +127,7 @@ def test_graded_example_matches_pytrec_eval():
     quality = MetricsQualityConfig(k=[3, 5], doc=ALL_DOC_METRICS)
     row = evaluate_quality(quality, _items("X#0", "B#0", "A#0", "Y#0", "C#0"), GRADED)
 
-    # ndcg_cut, recall, P, recip_rank из pytrec_eval 0.5
+    # ndcg_cut, recall, P, and recip_rank from pytrec_eval 0.5.
     assert row["doc_ndcg@3"] == pytest.approx(0.433544, abs=1e-6)
     assert row["doc_ndcg@5"] == pytest.approx(0.481280, abs=1e-6)
     assert row["doc_recall@5"] == 0.75
@@ -150,7 +150,7 @@ def test_only_ndcg_sees_order_of_grades():
 
 def test_ndcg_is_one_for_ideal_order():
     assert ndcg_at_k(Ranking(grades=[2, 2, 1, 1], ideal=[2, 2, 1, 1]), 4) == pytest.approx(1.0)
-    # нужных больше k: идеал тоже обрезается до k
+    # More relevant documents than k: truncate the ideal ranking to k.
     assert ndcg_at_k(Ranking(grades=[2, 2], ideal=[2, 2, 1, 1]), 2) == pytest.approx(1.0)
 
 
@@ -301,7 +301,7 @@ async def test_query_loop_rows_and_retrieval_cache_hit():
         NoopGenerator(),
     )
 
-    assert store.calls == 1  # второй запрос — retrieval cache hit
+    assert store.calls == 1  # The second query hits the retrieval cache.
     for _, row in df.iterrows():
         assert row["final_doc_ids"] == ["x", "d1"]
         assert row["doc_recall@3"] == 0.5

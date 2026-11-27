@@ -28,8 +28,8 @@ from ragglet.stores.qdrant_store_async import AsyncQdrantStore
 @dataclass(frozen=True)
 class RunResult:
     preflight: Preflight
-    run_dir: Path | None = None  # у dry_run прогона нет
-    summary: dict[str, Any] | None = None  # агрегат по повторам
+    run_dir: Path | None = None  # No run is created for dry_run.
+    summary: dict[str, Any] | None = None  # Aggregate across repeats.
     repeats: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -41,8 +41,8 @@ async def run_scenario(
         run_id: str | None = None,
 ) -> RunResult:
     """
-    Прогон сценария; `dry_run` — только preflight: без моделей, каталога прогона и запросов.
-    `run_id` — имя каталога прогона, его выдаёт реестр; None — `<name>_<UTC сейчас>`.
+    Run a scenario, or preflight only for dry_run (no model, output directory or queries). The
+    registry supplies run_id; None uses <name>_<current UTC>.
     """
     layout = check_scenario(cfg)
 
@@ -60,7 +60,7 @@ async def run_scenario(
         items = checked.dataset.items
 
         backends = await BackendRegistry.build(cfg, async_store, stores)
-        # ровно та ревизия модели, которой собран индекс
+        # Use the exact model revision used to build the index.
         embedder = SentenceTransformerEmbedder(
             cfg.embedding.model,
             normalize=cfg.embedding.normalize,
@@ -76,7 +76,7 @@ async def run_scenario(
         env = capture_env(embedder.compute_info())
         env["services"] = await describe_services(services)
 
-        # каталог прогона — только когда всё загружено, но до запросов
+        # Create artifacts after loading completes, before queries start.
         paths = make_artifact_paths(cfg.run.artifacts_dir, cfg.name, run_id)
         save_config_snapshot(paths.run_dir, cfg)
         save_manifest(

@@ -1,4 +1,4 @@
-"""ProcessJobManager с фиктивным воркером: очередь, отмена, сбои, прогресс, лог, реестр, остановка."""
+"""ProcessJobManager with a fake worker: queue, cancellation, failures, progress, logs, registry, and shutdown."""
 from __future__ import annotations
 
 import os
@@ -31,7 +31,7 @@ GRACE = 0.5
 
 
 class RecordingRegistry:
-    """Реестр, который только запоминает вызовы update; fail — бросать на каждом."""
+    """Record registry update calls; fail makes every update raise."""
 
     def __init__(self, fail: bool = False):
         self.updates: list[tuple[TaskRef, TaskChange]] = []
@@ -72,7 +72,7 @@ def finished(status: TaskStatus) -> bool:
     return status.state not in (TaskState.QUEUED, TaskState.RUNNING)
 
 
-# --- очередь
+# Queue
 
 
 async def test_fifo_one_at_a_time(tmp_path):
@@ -91,7 +91,7 @@ async def test_fifo_one_at_a_time(tmp_path):
             assert (await until(jobs, ref, finished)).state is TaskState.COMPLETED
 
     lines = [line.split() for line in marks.read_text().splitlines()]
-    assert [label for label, _ in lines] == ["start", "end"] * 3  # процессы не перекрываются
+    assert [label for label, _ in lines] == ["start", "end"] * 3  # Processes must not overlap.
     assert [float(t) for _, t in lines] == sorted(float(t) for _, t in lines)
     assert registry.states(b.ref) == [TaskState.RUNNING, TaskState.COMPLETED]
     assert await jobs.queue() == []
@@ -102,7 +102,7 @@ async def test_submit_needs_a_running_manager(tmp_path):
         await manager(RecordingRegistry(), tmp_path).submit(spec(tmp_path, "a"))
 
 
-# --- отмена
+# Cancellation
 
 
 async def test_cancel_queued(tmp_path):
@@ -118,7 +118,7 @@ async def test_cancel_queued(tmp_path):
         assert (await jobs.status(c.ref)).position == 1
         assert registry.states(b.ref) == [TaskState.CANCELLED]
         assert registry.last(b.ref).finished_at is not None
-        assert not (tmp_path / "runs" / "b" / files.LOG).exists()  # процесс не запускался
+        assert not (tmp_path / "runs" / "b" / files.LOG).exists()  # Process never started.
         await jobs.cancel(a.ref)
         await until(jobs, c.ref, finished)
 
@@ -129,11 +129,11 @@ async def test_cancel_running_keeps_final_progress(tmp_path):
         a = await jobs.submit(spec(tmp_path, "a", [["progress", "queries", 5, 10], ["sleep", 30]]))
         await until(jobs, a.ref, lambda s: s.progress is not None)
 
-        assert (await jobs.cancel(a.ref)).state is TaskState.RUNNING  # пока процесс не вышел
+        assert (await jobs.cancel(a.ref)).state is TaskState.RUNNING  # Wait for the process to exit.
         status = await until(jobs, a.ref, finished)
 
     assert status.state is TaskState.CANCELLED
-    assert (status.progress.done, status.progress.total) == (5, 10)  # последний вызов, не запись
+    assert (status.progress.done, status.progress.total) == (5, 10)  # Last callback, not the last persisted update.
     assert registry.states(a.ref) == [TaskState.RUNNING, TaskState.CANCELLED]
     assert registry.last(a.ref).final_progress.done == 5
     with pytest.raises(TaskFinished):
@@ -174,14 +174,14 @@ def test_decide(tmp_path, outcome, cancelled, stopping, expected):
     if stopping and expected is TaskState.FAILED:
         assert decided.failure.type == "ServerShutdown"
     if outcome is None:
-        assert decided.final_progress.done == 4  # из последнего progress.json
+        assert decided.final_progress.done == 4  # From the latest progress.json.
     if outcome is None and expected is TaskState.FAILED:
         assert decided.failure.message.startswith("worker exited with code -9 (SIGKILL) without result.json")
     if expected is TaskState.CANCELLED:
         assert decided.failure is None
 
 
-# --- сбои
+# Failures
 
 
 async def test_failures(tmp_path):
@@ -200,7 +200,7 @@ async def test_failures(tmp_path):
     assert [i.path for i in invalid_f.issues] == ["metrics.quality.k", None]
     assert died_f.type == "WorkerCrashed"
     assert died_f.message.startswith("worker exited with code 9 without result.json")
-    assert died_f.message.endswith("about to die")  # последние строки лога
+    assert died_f.message.endswith("about to die")  # Log tail.
     assert "code -9 (SIGKILL)" in killed_f.message
     assert registry.last(boom.ref).failure == boom_f
 
@@ -216,7 +216,7 @@ async def test_spawn_failure_is_a_failed_task(tmp_path):
     assert registry.states(a.ref) == [TaskState.RUNNING, TaskState.FAILED]
 
 
-# --- прогресс и лог
+# Progress and logs
 
 
 async def test_progress_comes_from_the_file(tmp_path):
@@ -224,7 +224,7 @@ async def test_progress_comes_from_the_file(tmp_path):
         a = await jobs.submit(spec(tmp_path, "a", [["progress", "queries", 3, 3], ["sleep", 1]]))
         status = await until(jobs, a.ref, lambda s: s.progress is not None and s.progress.done == 3)
 
-        assert status.state is TaskState.RUNNING  # done == total у живого процесса: фаза finishing
+        assert status.state is TaskState.RUNNING  # A live process with done == total is finishing.
         assert status.progress.first_at <= status.progress.updated_at
         assert (await jobs.queue())[0].progress == status.progress
         await until(jobs, a.ref, finished)
@@ -235,12 +235,12 @@ async def test_log_by_offsets(tmp_path):
     async with manager(RecordingRegistry(), tmp_path) as jobs:
         a = await jobs.submit(spec(tmp_path, "a", [["print", text.rstrip("\n")], ["sleep", 0.5]]))
         await anyio.sleep(0.3)
-        assert not (await jobs.log(a.ref)).complete  # задача ещё идёт
+        assert not (await jobs.log(a.ref)).complete  # Task still running.
         await until(jobs, a.ref, finished)
 
         chunks, offset = [], 0
         while True:
-            chunk = await jobs.log(a.ref, offset, limit=7)  # меньше двух кириллических символов с хвостом
+            chunk = await jobs.log(a.ref, offset, limit=7)  # Less than two complete Cyrillic characters plus the tail.
             chunks.append(chunk.text)
             offset = chunk.next_offset
             if chunk.complete:
@@ -249,12 +249,12 @@ async def test_log_by_offsets(tmp_path):
     log = "".join(chunks)
     assert log == (tmp_path / "runs" / "a" / files.LOG).read_text(encoding="utf-8")
     assert text in log and log.startswith("== run a (a) started")
-    assert await jobs.log(TaskRef(TaskKind.RUN, "unknown")) == LogChunk("", 0, True)  # лог отдаёт реестр
+    assert await jobs.log(TaskRef(TaskKind.RUN, "unknown")) == LogChunk("", 0, True)  # Read the log through the registry.
 
 
 def test_read_log_replaces_broken_bytes_at_the_end(tmp_path):
     path = tmp_path / files.LOG
-    path.write_bytes(b"ok " + "я".encode()[:1])  # оборванный символ в конце
+    path.write_bytes(b"ok " + "я".encode()[:1])  # Truncated final character.
 
     running = read_log(path, 0, 100, finished=False)
     assert (running.text, running.next_offset, running.complete) == ("ok ", 3, False)
@@ -262,7 +262,7 @@ def test_read_log_replaces_broken_bytes_at_the_end(tmp_path):
     assert (done.text, done.next_offset, done.complete) == ("�", 4, True)
 
 
-# --- реестр
+# Registry
 
 
 async def test_build_result_reaches_the_registry(tmp_path):
@@ -271,7 +271,7 @@ async def test_build_result_reaches_the_registry(tmp_path):
                                                   dataset="local:tests/fixtures/datasets/demo", targets=[], warnings=[]))
     ref = TaskRef(TaskKind.BUILD, record.id)
     async with manager(registry, tmp_path) as jobs:
-        await jobs.submit(TaskSpec(ref, "demo", {"script": None}))  # без run_dir: до ragglet-30
+        await jobs.submit(TaskSpec(ref, "demo", {"script": None}))  # Legacy task without run_dir.
         await until(jobs, ref, finished)
 
     build = await registry.get_build(record.id)
@@ -290,7 +290,7 @@ async def test_broken_registry_does_not_stop_the_queue(tmp_path):
         assert (await jobs.status(a.ref)).state is TaskState.COMPLETED
 
 
-# --- остановка сервера
+# Server shutdown
 
 
 async def test_shutdown_fails_current_and_queued(tmp_path):

@@ -7,7 +7,7 @@ import { cx } from "../../ui/cx";
 import s from "./task.module.css";
 import { useTaskLog } from "./useTaskLog";
 
-/** Лог задачи: автопрокрутка, пока пользователь внизу; у упавшей — трейсбек видно сразу. */
+/** Auto-scroll while the viewer is at the bottom; show failure tracebacks immediately. */
 export function LogView({ kind, id, active, tall, downloadHref }: { kind: S["TaskKind"]; id: string; active: boolean; tall?: boolean; downloadHref?: string }) {
   const t = useT();
   const log = useTaskLog(kind, id, active);

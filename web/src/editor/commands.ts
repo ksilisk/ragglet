@@ -7,10 +7,10 @@ import type { StoreApi } from "zustand";
 export type SaveOutcome =
   | { kind: "saved"; doc: S["ConfigDocument"] }
   | { kind: "conflict"; problem: Problem }
-  | { kind: "rejected"; problem: Problem } // 422: битый YAML, name ≠ id
-  | { kind: "blocked" }; // текст не разбирается: на сервер не шлём
+  | { kind: "rejected"; problem: Problem } // 422: malformed YAML or name/id mismatch.
+  | { kind: "blocked" }; // Do not submit unparseable text.
 
-/** Сохранить текущий текст: PUT с etag версии, с которой начата правка. */
+/** PUT the current text with the etag from the start of the edit. */
 export async function save(store: StoreApi<EditorState>): Promise<SaveOutcome> {
   const st = store.getState();
   if (st.parsed.error) return { kind: "blocked" };
@@ -31,7 +31,7 @@ export async function save(store: StoreApi<EditorState>): Promise<SaveOutcome> {
 
 export type DryRunOutcome = { kind: "ok"; check: CheckResult } | { kind: "problems"; check: CheckResult } | { kind: "blocked" };
 
-/** dry-run текста как есть: POST /v1/runs или /v1/builds с dry_run: true, без сохранения. */
+/** Validate the current text through POST /v1/runs or /v1/builds with dry_run, without saving. */
 export async function dryRun(store: StoreApi<EditorState>, kind: LibraryKind = store.getState().kind): Promise<DryRunOutcome> {
   const st = store.getState();
   if (st.parsed.error) return { kind: "blocked" };
@@ -64,7 +64,7 @@ export async function dryRun(store: StoreApi<EditorState>, kind: LibraryKind = s
   }
 }
 
-/** Открыть секции, где после проверки есть ошибки. */
+/** Expand sections containing validation errors. */
 export function openSectionsWithErrors(store: StoreApi<EditorState>, sections: Iterable<string>) {
   for (const id of sections) store.getState().setOpen(id, true);
 }

@@ -14,11 +14,7 @@ import r from "./results.module.css";
 
 const FIRST = 10;
 
-/**
- * Панель запроса (ragglet-32 §7, артборд RunQueries): текст, релевантные по qrels с оценками и
- * заголовками, финальный список с рангами, rerank-score и контекстом, текст чанка по кнопке. Чего нет,
- * сказано прямо: grades и texts говорят почему.
- */
+/** Query details include qrels, ranked results, rerank scores, context and expandable chunk text. Grade/text availability explains missing data. */
 export function QueryPanel({ runId, qid, repeat, k: kv, onClose, onNext }: {
   runId: string;
   qid: string;
@@ -73,7 +69,7 @@ function PanelBody({ d, k: kv, sourceNames }: { d: S["QueryDetail"]; k: number; 
     return match ? [{ index: Number(match[1]), status: String(row[key]) }] : [];
   }).sort((a, b) => a.index - b.index);
   const stages = [...STAGES, "total" as const].map((stage) => [stage, num(row, `lat_${stage}_ms`)] as const).filter(([, v]) => v !== null);
-  // найденные — по рангу, ненайденные — по оценке
+  // Sort retrieved documents by rank and missing ones by grade.
   const truth = [...d.truth].sort((a, b) => (a.doc_rank ?? Infinity) - (b.doc_rank ?? Infinity) || (b.grade ?? 0) - (a.grade ?? 0));
   const shown = allTruth ? truth : truth.slice(0, FIRST);
   const answer = typeof row.answer === "string" && row.answer ? row.answer : null;
@@ -179,7 +175,7 @@ function PanelBody({ d, k: kv, sourceNames }: { d: S["QueryDetail"]; k: number; 
   );
 }
 
-/** Оценка из qrels плашкой; без оценок — только «релевантен / нет». */
+/** Show qrels grades when available, otherwise binary relevance. */
 function Grade({ grade, relevant }: { grade: number | null | undefined; relevant: boolean }) {
   const t = useT();
   const on = grade !== null && grade !== undefined ? grade > 0 : relevant;

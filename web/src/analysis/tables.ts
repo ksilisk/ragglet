@@ -2,10 +2,7 @@ import type { Compare, MetricRow } from "./compare";
 import type { Cell } from "./csv";
 import { CACHE_LAYERS, latencyGrid, misses, num, qualityGrid, type Level, type Summary } from "./summary";
 
-/**
- * Таблицы для CSV (ragglet-32 §10): длинный формат — строка на значение, ключи summary как есть,
- * значения повторов отдельными колонками. Так их читает pandas без переименований.
- */
+/** Long-form CSV tables use unchanged summary keys and separate repeat columns for direct pandas import. */
 export interface Table {
   header: string[];
   rows: Cell[][];
@@ -14,7 +11,7 @@ export interface Table {
 const repeatHeader = (summary: Summary) => summary.repeats.map((_, i) => `repeat_${i}`);
 const cellOf = (v: unknown): Cell => (v === null || v === undefined ? null : typeof v === "object" ? JSON.stringify(v) : (v as Cell));
 
-/** Повторы: все колонки summary.json как есть (словари — JSON в ячейке). */
+/** Export every summary.json column; dictionaries become JSON cells. */
 export function repeatsTable(summary: Summary): Table {
   const header = [...new Set(summary.repeats.flatMap((row) => Object.keys(row)))];
   return { header, rows: summary.repeats.map((row) => header.map((key) => cellOf(row[key]))) };
@@ -67,7 +64,7 @@ export function cacheTable(summary: Summary, layers: string[]): Table {
   return { header: ["repeat", "layer", "hits", "misses", "hit_rate", "lat_total_hit_p50", "lat_total_miss_p50"], rows };
 }
 
-/** Метрики бок о бок: строка — метрика, колонки — <id>_mean, <id>_std. */
+/** One row per metric, with <id>_mean and <id>_std columns. */
 export function compareMetricsTable(runs: Compare["runs"], rows: MetricRow[]): Table {
   return {
     header: ["metric", ...runs.flatMap((run) => [`${run.id}_mean`, `${run.id}_std`])],

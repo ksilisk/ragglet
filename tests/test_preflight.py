@@ -111,9 +111,9 @@ async def test_collection_not_green_warns_but_passes():
 @pytest.mark.parametrize(
     "metadata",
     [
-        None,  # сборка не дошла до записи метаданных
-        {"ragglet": {"index_profile_id": "demo", "embedding_model": "all-MiniLM-L6-v2"}},  # старый контракт
-        {"ragglet": {k: v for k, v in _meta()["ragglet"].items() if k != "build_env"}},  # до ragglet-23
+        None,  # Build did not reach metadata persistence.
+        {"ragglet": {"index_profile_id": "demo", "embedding_model": "all-MiniLM-L6-v2"}},  # Legacy contract.
+        {"ragglet": {k: v for k, v in _meta()["ragglet"].items() if k != "build_env"}},  # Legacy metadata without build environment.
     ],
 )
 async def test_incomplete_or_outdated_index_is_rejected(metadata):
@@ -270,7 +270,7 @@ async def test_run_writes_manifest_and_loads_index_model_revision(tmp_path, fake
     assert {"commit", "python", "system"} <= set(env)
     assert env["services"] == {"storage": {"default": {"type": "qdrant", "version": "1.17.0", "status": "green"}}}
     for section in manifest:
-        section_kind(section)  # каждая секция участвует в compare_runs
+        section_kind(section)  # Every section contributes to compare_runs.
 
 
 async def test_dry_run_checks_index_without_models_or_run_dir(tmp_path, fake_runtime):
@@ -422,7 +422,7 @@ async def test_run_id_accepts_a_dir_prepared_for_the_run(tmp_path, fake_runtime)
     cfg = _scenario(tmp_path / "runs", dataset={"id": str(DEMO), "limit": 2})
     run_dir = tmp_path / "runs" / "s_20261125T101540Z"
     run_dir.mkdir(parents=True)
-    for name in ("run.json", "task.json", "task.log"):  # реестр и менеджер задач пишут их до старта
+    for name in ("run.json", "task.json", "task.log"):  # Registry and job manager write these before execution.
         (run_dir / name).write_text("{}")
 
     res = await run_module.run_scenario(cfg, run_id=run_dir.name)

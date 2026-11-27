@@ -19,7 +19,7 @@ describe("progressView", () => {
   });
 
   it("линейная оценка по окну first_at…updated_at", () => {
-    // 100 запросов за 10 с после первого: 11 запр./с; осталось 199 → ≈18 с
+    // 100 queries in 10 seconds after the first event: 11 queries/s; 199 remaining gives about 18 seconds.
     const v = progressView(progress(101, 300, 10, 20), plan, iso(0), t0 + 20_000)!;
     expect(v.rate).toBeCloseTo(10);
     expect(v.remainingS).toBeCloseTo(19.9);

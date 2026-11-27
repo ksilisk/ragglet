@@ -83,7 +83,7 @@ def test_cross_encoder_loads_pinned_revision(monkeypatch):
     reranker = build_reranker(_base_config(enabled=True, model=model, revision="d" * 40))
 
     assert loaded == [(model, "d" * 40)]
-    assert resolved == [(model, "d" * 40)]  # имя как есть, без sentence-transformers/
+    assert resolved == [(model, "d" * 40)]  # Preserve the model name without a sentence-transformers/ prefix.
     assert reranker.revision == "d" * 40
 
 

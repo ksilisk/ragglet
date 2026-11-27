@@ -5,10 +5,7 @@ import { slotColor, slotDash } from "../palette";
 import type { ChartTheme } from "../theme";
 import { asParams, base, legend, tipRow, tooltip, valueAxis } from "./common";
 
-/**
- * Накопительная доля попаданий кэша по ходу повтора (решение 4 ревью): после каждого обращения —
- * hits / (hits + misses) с начала повтора; последняя точка — <слой>_hit_rate из summary.
- */
+/** Cumulative hits / (hits + misses) per repeat; the final point matches the summary layer hit rate. */
 export interface CacheCurveData {
   series: Array<{ name: string; slot: number; points: Array<[number, number]> }>;
 }

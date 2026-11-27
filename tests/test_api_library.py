@@ -30,7 +30,7 @@ def test_list_shows_valid_scenarios_drafts_and_renamed_files(stand):
 def test_get_returns_file_text_as_is(stand):
     original = (stand.settings.scenarios_dir / "nfcorpus_hf.yaml").read_text(encoding="utf-8")
     doc = stand.client.get("/v1/scenarios/nfcorpus_hf").json()
-    assert doc["yaml"] == original  # комментарии на месте
+    assert doc["yaml"] == original  # Preserve comments.
     assert doc["valid"] is True and doc["problem"] is None and len(doc["etag"]) == 16
 
 
@@ -124,8 +124,8 @@ def test_create_from_run_snapshot(stand):
     assert response.status_code == 201
     data = yaml.safe_load(response.json()["yaml"])
     assert data["name"] == "demo_copy"
-    assert data["retrieval"]["async"] is False  # алиас, как в YAML руками
-    assert "artifacts_dir" not in data["run"]  # серверный путь не переносится
+    assert data["retrieval"]["async"] is False  # Use the YAML alias.
+    assert "artifacts_dir" not in data["run"]  # Do not copy the server-side path.
     assert response.json()["valid"] is True
 
     items = {item["id"]: item for item in stand.client.get("/v1/scenarios").json()}

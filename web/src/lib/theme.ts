@@ -9,7 +9,7 @@ export function readTheme(): Theme {
   return v === "light" || v === "dark" ? v : "system";
 }
 
-/** data-theme на <html> — явный выбор; без атрибута тема следует системе (tokens.css). */
+/** An explicit html data-theme overrides the system theme. */
 export function applyTheme(theme: Theme) {
   const root = document.documentElement;
   if (theme === "system") delete root.dataset.theme;

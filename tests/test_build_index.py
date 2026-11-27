@@ -67,7 +67,7 @@ def _profile(dataset_id: str = str(DEMO), **storage) -> IndexProfileConfig:
 def test_metadata_written_once_after_all_upserts():
     res = build_module.build_index(_profile())
 
-    assert res.warnings == []  # demo без предупреждений
+    assert res.warnings == []  # Demo produces no warnings.
 
     kinds = [e[0] for e in _Indexer.events]
     assert kinds[0] == "recreate" and kinds[-1] == "metadata"

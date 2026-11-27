@@ -3,7 +3,7 @@ import { api, unwrap, type S } from "../../api/client";
 import { POLL } from "../../api/queries";
 import { stripAnsi } from "../../lib/ansi";
 
-/** В памяти держим не больше этого: начало длинного лога обрезается, полностью он в task.log. */
+/** Limit in-memory log size; the full log remains in task.log. */
 export const LOG_CAP = 1 << 20;
 
 export interface TaskLog {
@@ -13,10 +13,7 @@ export interface TaskLog {
   error: unknown;
 }
 
-/**
- * Лог задачи по смещению (ragglet-28 §9): дописываем next_offset за next_offset; у активной задачи —
- * раз в 2 с, у завершённой — подряд до complete. ANSI вырезаются (заметка ragglet-35).
- */
+/** Read task logs by next_offset, polling active tasks every two seconds and draining completed logs immediately. Strip ANSI sequences. */
 export function useTaskLog(kind: S["TaskKind"], id: string, active: boolean): TaskLog {
   const [state, setState] = useState<TaskLog>({ text: "", truncated: false, complete: false, error: null });
   const offset = useRef(0);
@@ -47,8 +44,8 @@ export function useTaskLog(kind: S["TaskKind"], id: string, active: boolean): Ta
           }
           return { text, truncated, complete: chunk.complete, error: null };
         });
-        if (chunk.complete) return; // задача завершена и лог дочитан
-        // пришёл кусок — читаем дальше сразу (у завершённой задачи или длинного вывода), пусто — ждём новых строк
+        if (chunk.complete) return; // Task completed and log fully read.
+        // Continue immediately after a chunk; wait for new lines after an empty response.
         const more = chunk.text.length > 0 && (!activeRef.current || chunk.text.length >= 32 * 1024);
         timer = window.setTimeout(tick, more ? 0 : POLL.log);
       } catch (error) {

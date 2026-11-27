@@ -6,13 +6,13 @@ export type S = components["schemas"];
 export type Problem = S["Problem"];
 export type ProblemIssue = S["ProblemIssue"];
 
-// fetch берётся в момент запроса, а не при создании клиента: так его можно подменить в тестах.
+// Resolve fetch at request time so tests can replace it.
 export const api = createClient<paths>({
   baseUrl: typeof window !== "undefined" ? window.location.origin : "",
   fetch: (request) => globalThis.fetch(request),
 });
 
-/** Любой ответ не 2xx: тело всегда Problem (ragglet-28 §3); status 0 — API недоступен. */
+/** Non-2xx responses contain Problem; status 0 means the API is unreachable. */
 export class ApiProblem extends Error {
   readonly status: number;
   readonly problem: Problem;
@@ -47,10 +47,7 @@ interface FetchResult {
   response: Response;
 }
 
-/**
- * Ответ openapi-fetch → данные или ApiProblem. Тело ошибки разбирается как Problem всегда, а не по
- * схеме OpenAPI: у части ручек 422 объявлен как HTTPValidationError, хотя сервер отдаёт Problem.
- */
+/** Unwrap openapi-fetch into data or ApiProblem. Parse all error bodies as Problem, including 422 responses declared as HTTPValidationError. */
 export async function settle<T>(request: Promise<FetchResult>): Promise<{ data: T; status: number }> {
   let result: FetchResult;
   try {

@@ -1,7 +1,4 @@
-/**
- * CSV таблиц для статьи (ragglet-32 §10): машинные значения — ключи summary в заголовке, точка как
- * десятичный разделитель, без разделителей тысяч, null — пустая ячейка; RFC 4180, UTF-8.
- */
+/** RFC 4180 UTF-8 CSV: summary keys as headers, decimal points, no thousands separators, null as an empty cell. */
 export type Cell = string | number | boolean | null | undefined;
 
 function cell(value: Cell): string {
@@ -15,7 +12,7 @@ export function toCsv(header: string[], rows: Cell[][]): string {
   return [header, ...rows].map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 
-/** Скачать файл, собранный в браузере: Blob и временная ссылка <a download>. */
+/** Download a browser-generated Blob through a temporary link. */
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -31,5 +28,5 @@ export function downloadCsv(filename: string, header: string[], rows: Cell[][]) 
   downloadBlob(new Blob([toCsv(header, rows)], { type: "text/csv;charset=utf-8" }), filename);
 }
 
-/** Имя файла из id и названия таблицы: только безопасные символы. */
+/** Build a safe filename from the ID and table name. */
 export const fileName = (...parts: Array<string | number>) => parts.join("_").replace(/[^\w.@-]+/g, "-");

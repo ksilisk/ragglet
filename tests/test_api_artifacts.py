@@ -1,4 +1,4 @@
-"""Файлы прогона: листинг, отдача как есть, zip, лог задачи из каталога после рестарта."""
+"""Run file listing, downloads, ZIP export, and task logs after restart."""
 from __future__ import annotations
 
 import io
@@ -51,7 +51,7 @@ def test_file_is_served_as_is(stand, run_dir):
     assert parquet.content == (run_dir / "per_query.repeat0.parquet").read_bytes()
     assert parquet.headers["content-type"] == "application/vnd.apache.parquet"
 
-    missing = stand.client.get(f"/v1/runs/{RUN_ID}/artifacts/task.json")  # служебный — как будто нет
+    missing = stand.client.get(f"/v1/runs/{RUN_ID}/artifacts/task.json")  # Internal files are hidden.
     assert (missing.status_code, missing.json()["issues"][0]["code"]) == (404, "artifact.not_found")
     assert stand.client.get(f"/v1/runs/{RUN_ID}/artifacts/..%2F..%2Fapi_support.py").status_code == 404
     assert stand.client.get("/v1/runs/nope_20261024T180917Z/artifacts").status_code == 404
@@ -74,7 +74,7 @@ def test_log_is_read_from_task_dir_after_restart(stand):
     (stand.settings.artifacts_dir / run_id / "task.log").write_text(text, encoding="utf-8")
     (stand.settings.builds_dir / build_id / "task.log").write_text("build log\n", encoding="utf-8")
 
-    # прежний менеджер знает задачу: лог у него (у заглушки пустой)
+    # The existing manager owns the log; the stub returns an empty one.
     assert stand.client.get(f"/v1/runs/{run_id}/log").json()["text"] == ""
 
     registry = FileRegistry(stand.settings.artifacts_dir, stand.settings.builds_dir)
@@ -85,7 +85,7 @@ def test_log_is_read_from_task_dir_after_restart(stand):
         build = client.get(f"/v1/builds/{build_id}/log").json()
 
     assert (first["text"], first["complete"]) == (text, True)
-    assert first["next_offset"] == len(text.encode("utf-8"))  # смещение в байтах
+    assert first["next_offset"] == len(text.encode("utf-8"))  # Byte offset.
     assert (rest["text"], rest["complete"]) == ("", True)
     assert (build["text"], build["complete"]) == ("build log\n", True)
 
@@ -94,12 +94,12 @@ def test_task_log_chunks_do_not_split_utf8(tmp_path):
     path = tmp_path / "task.log"
     path.write_bytes("ok привет".encode())
 
-    first = read_task_log(path, 0, 4)  # "ok " и первый байт «п»
+    first = read_task_log(path, 0, 4)  # ASCII prefix plus the first byte of U+043F.
     second = read_task_log(path, first.next_offset, 100)
 
     assert (first.text, first.next_offset, first.complete) == ("ok ", 3, False)
     assert (second.text, second.complete) == ("привет", True)
     assert read_task_log(tmp_path / "missing.log", 7, 100) == read_task_log(tmp_path / "missing.log", 7, 1)
-    path.write_bytes(b"ok \xd0")  # оборванный последний символ не держит чтение на месте
+    path.write_bytes(b"ok \xd0")  # A truncated final character must not stall the cursor.
     tail = read_task_log(path, 3, 100)
     assert (tail.text, tail.complete) == ("�", True)

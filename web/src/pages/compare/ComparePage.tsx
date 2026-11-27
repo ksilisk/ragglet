@@ -45,11 +45,7 @@ const KIND_TITLE: Record<Kind, string> = {
   env: msg("Окружение (env)"),
 };
 
-/**
- * Сравнение прогонов (ragglet-32 §9): /compare?ids=a,b[,…] из чекбоксов списка прогонов. Плашка
- * сопоставимости, различия конфига по классам, метрики бок о бок с Δ к базовому (первому), общие
- * графики «качество по k» и «задержки по стадиям».
- */
+/** Compare selected runs from /compare?ids=a,b: server comparability, grouped differences, baseline deltas and shared quality/latency charts. */
 export default function ComparePage() {
   const t = useT();
   const [params, setParams] = useSearchParams();
@@ -103,7 +99,7 @@ function CompareView({ data, onIds }: { data: Compare; onIds: (ids: string[]) =>
 }
 
 function Swatch({ slot }: { slot: number }) {
-  // цвет слота — тот же, что у линии прогона на графике (токены --series-N)
+  // Use the same palette slot as the run's chart series.
   return <span className={c.swatch} style={{ background: `var(--series-${(slot % LIGHT.series.length) + 1})` }} aria-hidden />;
 }
 
@@ -147,7 +143,7 @@ function RunChips({ runs, labels, onRemove, onBase }: { runs: CompareRun[]; labe
   );
 }
 
-/** Плашка сопоставимости по вердикту сервера (правило ragglet-23 живёт в bench/compare.py). */
+/** Display the server's comparability verdict from bench/compare.py. */
 function Verdict({ data }: { data: Compare }) {
   const t = useT();
   const paths = (kind: string, pred: (p: string) => boolean = () => true) =>
@@ -247,7 +243,7 @@ function MetricsTable({ runs, labels }: { runs: CompareRun[]; labels: string[] }
                       <td className="nowrap">{row.label}</td>
                       {row.values.map((v, i) => {
                         const raw = i > 0 ? delta(row.values[0] ?? null, v) : null;
-                        const d = raw && raw.abs !== 0 ? raw : null; // равные значения — без Δ
+                        const d = raw && raw.abs !== 0 ? raw : null; // Equal values have no delta.
                         const better = d && !d.noise && d.abs !== 0 && row.better ? (row.better === "higher") === d.abs > 0 : null;
                         return (
                           <td key={i} className="r num nowrap">

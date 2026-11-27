@@ -20,7 +20,7 @@ router = APIRouter(tags=["meta"])
 
 
 def model_defaults(model: type[BaseModel]) -> dict[str, Any]:
-    """Умолчания всех полей, включая default_factory: pydantic не вызывает фабрики при генерации схемы."""
+    """Include default_factory values, which Pydantic omits from generated JSON Schema."""
     out: dict[str, Any] = {}
     for name, field in model.model_fields.items():
         key = field.alias or name
@@ -28,7 +28,7 @@ def model_defaults(model: type[BaseModel]) -> dict[str, Any]:
             value = field.get_default(call_default_factory=True)
             out[key] = value.model_dump(by_alias=True) if isinstance(value, BaseModel) else value
         elif isinstance(field.annotation, type) and issubclass(field.annotation, BaseModel):
-            out[key] = model_defaults(field.annotation)  # обязательная секция: её необязательные поля
+            out[key] = model_defaults(field.annotation)  # Include optional fields within required sections.
     return out
 
 
@@ -62,7 +62,7 @@ def _index_profile_meta() -> IndexProfileMeta:
 
 @router.get("/meta/scenario")
 def scenario_meta() -> ScenarioMeta:
-    """JSON Schema сценария и то, чего в ней нет: модели нагрузки, источники, что реализовано."""
+    """Return scenario JSON Schema plus load models, data sources and supported capabilities."""
     return _scenario_meta()
 
 

@@ -3,9 +3,9 @@ import type { QualityByKData, QualityMode } from "../charts/options/qualityByK";
 import type { StageBarRow } from "../charts/options/stageBar";
 import { METRIC_LABEL, latencyGrid, qualityGrid, type Level, type Summary } from "./summary";
 
-/** Ряды графиков из summary: тонкий слой между разбором ключей и построителями опций. */
+/** Adapt summary columns to chart option builders. */
 
-/** «Качество по k» одного прогона: серия на метрику уровня, цвет закреплён за метрикой. */
+/** One series per quality metric, with a stable metric color. */
 export function qualityByMetric(summary: Summary, level: Level, mode: QualityMode): QualityByKData {
   const grid = qualityGrid(summary, level);
   return {
@@ -22,7 +22,7 @@ export function qualityByMetric(summary: Summary, level: Level, mode: QualityMod
   };
 }
 
-/** Строка полосы стадий: перцентиль каждой стадии и total, по среднему за повторы. */
+/** Stage and total percentiles, averaged over repeats. */
 export function stageRow(summary: Summary, label: string, percentile: number): StageBarRow {
   const grid = latencyGrid(summary);
   return {

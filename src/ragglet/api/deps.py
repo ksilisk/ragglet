@@ -14,15 +14,15 @@ from ragglet.registry.protocol import Registry
 
 @dataclass
 class Services:
-    """Всё, что живёт в процессе сервера; один на приложение."""
+    """Server resources shared by all requests in one application."""
 
     settings: ServerSettings
     scenarios: ConfigLibrary
     profiles: ConfigLibrary
     jobs: JobManager
     registry: Registry
-    compute: dict[str, Any] | None = None  # predicted_compute(): считается один раз, лениво
-    query_inspector: QueryInspector | None = None  # датасет и Qdrant для детали запроса, лениво
+    compute: dict[str, Any] | None = None  # Compute predicted_compute() lazily, once.
+    query_inspector: QueryInspector | None = None  # Load dataset and Qdrant query-detail sources lazily.
 
 
 def get_services(request: Request) -> Services:

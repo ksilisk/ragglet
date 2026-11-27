@@ -17,8 +17,8 @@ import {
   type Summary,
 } from "./summary";
 
-// фикстуры — настоящие summary: nfcorpus_hf (1 повтор), s0_baseline_rag 18.10 (5 повторов, без
-// счётчиков исходов), s2_rerank (июнь: метрики до ragglet-16), прогон через API (5 повторов)
+// Real summaries cover one and multiple repeats, older formats without outcome counters,
+// legacy quality metrics, and API runs.
 const one = nfcorpus as unknown as Summary;
 const five = s0old as unknown as Summary;
 const old = legacy as unknown as Summary;
@@ -44,13 +44,13 @@ describe("summary: агрегат по повторам", () => {
     const bare: Summary = { repeats: five.repeats, aggregate: {} };
     const p50 = stat(bare, "lat_total_p50");
     expect(p50.mean).toBeCloseTo(14.8149, 4);
-    expect(p50.std).toBeCloseTo(0.8758, 4); // ddof=1, как aggregate_over_repeats
+    expect(p50.std).toBeCloseTo(0.8758, 4); // ddof=1, matching aggregate_over_repeats.
     expect(repeatCount(bare)).toBe(5);
   });
 
   it("нет ключа — null, а не 0", () => {
     expect(stat(one, "throughput_nope").mean).toBeNull();
-    expect(stat(five, "throughput_qps").mean).toBeNull(); // до ragglet-19
+    expect(stat(five, "throughput_qps").mean).toBeNull(); // Legacy format without outcome counters.
   });
 });
 
@@ -72,7 +72,7 @@ describe("summary: качество", () => {
   });
 
   it("промахи при k: n − round(n · hit@k), как miss_at на сервере", () => {
-    expect(misses(one, 10)).toEqual([101]); // ragglet-30: miss_at=10 даёт 101 строку
+    expect(misses(one, 10)).toEqual([101]); // miss_at=10 returns 101 rows.
     expect(misses(api, 10)).toHaveLength(5);
     expect(misses(old, 10)).toEqual([null, null, null, null, null]);
   });

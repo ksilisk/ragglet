@@ -35,9 +35,7 @@ def _broken_dataset(tmp_path):
     (root / "qrels" / "test.tsv").write_text("q1\td2\t1\n", encoding="utf-8")
     return root
 
-# -----------------------
-# Dry-run прогона
-# -----------------------
+# Run dry-run
 
 
 def test_run_check_reports_preflight_and_plan(stand, no_models):
@@ -111,7 +109,7 @@ async def test_dry_run_does_not_block_the_event_loop(stand, monkeypatch):
     real = preflight_module.load_eval_dataset
 
     def slow(cfg):
-        time.sleep(1.0)  # чтение и хэш большого датасета
+        time.sleep(1.0)  # Reading and hashing a large dataset.
         return real(cfg)
 
     monkeypatch.setattr(preflight_module, "load_eval_dataset", slow)
@@ -123,7 +121,7 @@ async def test_dry_run_does_not_block_the_event_loop(stand, monkeypatch):
             assert response.status_code == 200
 
         async def poll() -> None:
-            await anyio.sleep(0.3)  # проверка уже в потоке
+            await anyio.sleep(0.3)  # Validation is already offloaded to a thread.
             started = time.monotonic()
             assert (await client.get("/v1/tasks")).status_code == 200
             latency.append(time.monotonic() - started)
@@ -133,9 +131,7 @@ async def test_dry_run_does_not_block_the_event_loop(stand, monkeypatch):
             tg.start_soon(poll)
     assert latency[0] < 0.2
 
-# -----------------------
-# Постановка и жизнь задачи
-# -----------------------
+# Task submission and lifecycle
 
 
 def _enqueue(stand, name: str = "demo_run", **body) -> httpx.Response:
@@ -154,7 +150,7 @@ def test_enqueue_assigns_run_id_and_queues_task(stand):
     record = anyio.run(stand.registry.get_run, run_id)
     assert record.scenario_id == "demo_run" and record.tags == ["night"]
     assert record.run_dir == stand.settings.artifacts_dir / run_id
-    assert record.scenario["run"]["artifacts_dir"] == str(stand.settings.artifacts_dir)  # клиентский путь заменён
+    assert record.scenario["run"]["artifacts_dir"] == str(stand.settings.artifacts_dir)  # Replace the client-supplied path.
     spec = stand.jobs._tasks[TaskRef(TaskKind.RUN, run_id)].spec
     assert spec.run_dir == record.run_dir and spec.config["name"] == "demo_run"
 
@@ -198,7 +194,7 @@ def test_run_status_follows_the_task(stand):
     failed = get()
     assert failed["state"] == "failed" and failed["phase"] is None
     assert failed["error"]["problem"]["issues"][0]["code"] == "index.corpus"
-    assert failed["progress"]["done"] == 10  # прогресс на момент конца
+    assert failed["progress"]["done"] == 10  # Progress at completion.
     assert failed["finished_at"] == "2026-11-25T10:15:40Z"
 
 
@@ -238,7 +234,7 @@ def test_repeat_from_snapshot(stand):
     run_id = _enqueue(stand, scenario_id="demo_run").json()["id"]
 
     status = stand.client.get(f"/v1/runs/{run_id}", params={"include": "scenario,summary,manifest"}).json()
-    assert status["summary"] is None and status["manifest"] is None  # наполняет ragglet-30
+    assert status["summary"] is None and status["manifest"] is None  # Populated by the file registry.
     again = stand.client.post("/v1/runs", json={"scenario": status["scenario_yaml"], "scenario_id": "demo_run"})
 
     assert again.status_code == 202
@@ -246,9 +242,7 @@ def test_repeat_from_snapshot(stand):
     bad = stand.client.get(f"/v1/runs/{run_id}", params={"include": "everything"})
     assert bad.status_code == 422 and _issues(bad) == [("request.include", "include", None)]
 
-# -----------------------
-# Сборки
-# -----------------------
+# Builds
 
 
 def test_build_check_enriches_targets(stand):
@@ -302,4 +296,4 @@ def test_build_lifecycle(stand):
     assert stand.client.post(f"/v1/builds/{build_id}/cancel").status_code == 409
 
     profiles = {p["id"]: p for p in stand.client.get("/v1/index-profiles").json()}
-    assert "demo_build" not in profiles  # профиль не сохранён в библиотеке: ссылка в реестре всё равно есть
+    assert "demo_build" not in profiles  # Keep the registry reference even if the profile is absent from the library.

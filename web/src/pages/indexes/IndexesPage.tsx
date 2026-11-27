@@ -21,7 +21,7 @@ import s from "../scenarios/scenarios.module.css";
 
 type Tab = "collections" | "profiles";
 
-/** Подписи и подсказки — msg(): переводятся при выводе, t(COLLECTION_STATE[s].label). */
+/** Translate msg() labels and hints when rendering. */
 export const COLLECTION_STATE: Record<S["CollectionItem"]["state"], { label: string; tone: ChipTone; hint: string }> = {
   ready: { label: msg("готова"), tone: "ok", hint: msg("метаданные полны, status green") },
   optimizing: { label: msg("оптимизируется"), tone: "warn", hint: msg("не green, прогон даст предупреждение index.not_green") },

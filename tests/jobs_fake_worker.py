@@ -1,13 +1,11 @@
-"""
-Фиктивный воркер для тестов менеджера задач: настоящий `worker.main`, но вместо ядра —
-сценарий из `config["script"]`. torch не импортируется, процесс поднимается за ~0,1 с.
+"""Test worker using worker.main with config["script"] in place of the core.
 
-Шаги: ["progress", stage, done, total] — вызовы 1..done; ["sleep", s]; ["async_sleep", s] —
-через `worker.cancellable`, как прогон; ["print", text]; ["eprint", text]; ["raise", message,
-note?]; ["invalid"] — ValidationError; ["exit", code] — выход без result.json; ["kill"] —
-SIGKILL себе; ["ignore_sigterm"]; ["mark", path, label] — дописать "label time" в файл;
-["return", value]. Без сценария — прогресс repeats × 3 и успех.
-"""
+Steps: ["progress", stage, done, total] emits 1..done; ["sleep", seconds];
+["async_sleep", seconds] uses worker.cancellable; ["print", text]; ["eprint", text];
+["raise", message, optional_note]; ["invalid"] raises ValidationError;
+["exit", code] exits without result.json; ["kill"] sends SIGKILL to itself;
+["ignore_sigterm"]; ["mark", path, label] appends "label time"; ["return", value].
+Without a script, emit repeats * 3 progress steps and succeed. No torch import."""
 from __future__ import annotations
 
 import os

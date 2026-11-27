@@ -18,9 +18,9 @@ State = Literal["ready", "optimizing", "incomplete", "foreign"]
 
 
 def collection_state(info: CollectionInfo) -> State:
-    """Состояния из ragglet-15: недособранную и собранную по старому контракту по коду не различить."""
+    """Incomplete builds and collections using older metadata contracts are indistinguishable."""
     raw = info.metadata or {}
-    if info.params is None:  # не один безымянный вектор: не ragglet
+    if info.params is None:  # Ragglet requires a single unnamed vector.
         return "foreign"
     if extract_index_metadata(raw) is not None:
         return "ready" if info.status == "green" else "optimizing"
@@ -31,7 +31,7 @@ def collection_state(info: CollectionInfo) -> State:
 
 @router.get("/indexes")
 async def list_indexes(svc: Svc) -> IndexList:
-    """Коллекции со всех Qdrant из конфига сервера и кто из библиотеки на них ссылается."""
+    """List collections across configured Qdrant endpoints and their library references."""
     settings = svc.settings
     servers = await probes.qdrant_all(settings.qdrant_endpoints, settings.probe_timeout_s)
     scenario_users, profile_users = await anyio.to_thread.run_sync(library_users, svc)

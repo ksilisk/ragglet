@@ -45,7 +45,7 @@ export function ProblemBox({ problem, warning, children }: { problem: Problem; w
   );
 }
 
-/** Ошибка запроса: ApiProblem — как Problem, остальное — текстом. */
+/** Render ApiProblem as structured issues and other errors as text. */
 export function ErrorBox({ error }: { error: unknown }) {
   const t = useT();
   if (error instanceof ApiProblem) return <ProblemBox problem={error.problem} />;

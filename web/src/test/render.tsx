@@ -15,7 +15,7 @@ export type Handler = (req: Request, url: URL) => Response | Promise<Response> |
 
 export const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-/** Подмена fetch: свои ответы теста, затем общие фикстуры стенда; неизвестный путь — ошибка теста. */
+/** Mock fetch using test-specific responses, then shared fixtures; unknown paths fail the test. */
 export function mockApi(handler: Handler = () => undefined) {
   const calls: Array<{ method: string; path: string; body: unknown }> = [];
   const fetchMock = vi.fn(async (input: Request) => {

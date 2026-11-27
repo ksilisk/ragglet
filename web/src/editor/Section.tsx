@@ -8,12 +8,12 @@ import { useEditor, useEditorContext } from "./store";
 
 export const sectionDomId = (id: string) => `s-${id}`;
 
-/** Секция формы (.sec): свёрнутая показывает одну строку сводки; включатель стадии — в заголовке. */
+/** Collapsed sections show a summary; stage toggles stay in the header. */
 export function Section({ id, title, summary, toggle, children }: {
   id: string;
   title: string;
   summary?: ReactNode;
-  /** Чип «включён / выключен» и чекбокс стадии в заголовке. */
+  /** Stage state chip and header checkbox. */
   toggle?: { on: boolean; set: (on: boolean) => void; disabled?: boolean };
   children: ReactNode;
 }) {
@@ -56,10 +56,7 @@ export function Section({ id, title, summary, toggle, children }: {
   );
 }
 
-/**
- * Навигация по секциям — оглавление: подсвечена одна строка, секция, которая сейчас вверху экрана
- * (а не все раскрытые). Точки — проблемы проверки, «выкл» — выключенная стадия.
- */
+/** Highlight the section nearest the top of the viewport; show validation markers and disabled stages. */
 export function SectionNav({ sections }: { sections: ReadonlyArray<{ id: string; title: string }> }) {
   const t = useT();
   const { store } = useEditorContext();
@@ -76,7 +73,7 @@ export function SectionNav({ sections }: { sections: ReadonlyArray<{ id: string;
         const el = document.getElementById(sectionDomId(sec.id));
         if (el && el.getBoundingClientRect().top <= SPY_OFFSET) current = sec.id;
       }
-      // докрутили до конца — последняя секция, даже если её верх ниже линии
+      // At the bottom, select the final section even if its top is below the threshold.
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) {
         const last = [...sections].reverse().find((sec) => document.getElementById(sectionDomId(sec.id)));
         if (last) current = last.id;
@@ -124,5 +121,5 @@ export function SectionNav({ sections }: { sections: ReadonlyArray<{ id: string;
   );
 }
 
-/** Линия «вверху экрана» для оглавления: секция, чей верх выше неё, считается текущей. */
+/** Viewport threshold for selecting the current section. */
 const SPY_OFFSET = 120;

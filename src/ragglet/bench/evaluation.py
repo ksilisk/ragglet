@@ -19,8 +19,7 @@ def _dedup(ids: Iterable[str]) -> list[str]:
 
 def project_to_docs(items: Iterable[RetrievedItem]) -> list[str]:
     """
-    doc-level ранжирование: документ занимает ранг своего лучшего (первого) чанка.
-    Без дедупа несколько чанков одного документа заняли бы несколько рангов.
+    Rank each document by its first chunk, so multiple chunks cannot occupy multiple document ranks.
     """
     return _dedup(item.doc_id for item in items)
 
@@ -40,9 +39,8 @@ def evaluate_quality(
     qrels: dict[str, int],
 ) -> dict[str, float | int]:
     """
-    Оценка финального списка чанков против doc-level qrels на двух уровнях:
-    doc — уникальные doc_id; chunk — уникальные chunk_id с релевантностью своего документа.
-    Точные дубликаты чанка схлопываются и не добавляют релевантности.
+    Evaluate final chunks against document qrels. Document metrics deduplicate doc_id; chunk metrics
+    deduplicate chunk_id and inherit document relevance.
     """
     doc_of = {item.chunk_id: item.doc_id for item in items}
     chunk_ids = _dedup(item.chunk_id for item in items)

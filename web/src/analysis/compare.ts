@@ -4,16 +4,13 @@ import type { StageBarRow } from "../charts/options/stageBar";
 import { msg } from "../i18n/i18n";
 import { METRICS, METRIC_LABEL, latencyGrid, qualityGrid, stat, type Metric, type Stage, type Stat, type Summary } from "./summary";
 
-/**
- * Сравнение прогонов (ragglet-32 §9): метрики бок о бок с Δ к базовому, ряды общих графиков и группы
- * различий. Вердикт сопоставимости считает сервер (bench/compare.py), здесь он только читается.
- */
+/** Compare metrics, baseline deltas, chart series and differences. The server determines comparability. */
 export type Compare = S["RunCompare"];
 export type CompareRun = S["CompareRun"];
 
 export const MAX_COMPARE = 6;
 
-/** Общие k: метрика бок о бок осмысленна только при k, которое есть у всех прогонов. */
+/** Only compare a metric at k values present in every run. */
 export function commonK(runs: CompareRun[]): number[] {
   const sets = runs.map((run) => new Set(run.summary ? qualityGrid(run.summary, "doc").ks : []));
   const first = sets[0] ?? new Set<number>();
@@ -26,13 +23,13 @@ export const LOAD_GROUP = msg("Нагрузка");
 export const CACHE_GROUP = msg("Кэш");
 
 export interface MetricRow {
-  key: string; // колонка summary: doc_ndcg@10_mean, lat_total_p50, …
+  key: string; // Summary column: doc_ndcg@10_mean, lat_total_p50, etc.
   label: string;
-  group: string; // msg(): перевод при выводе
+  group: string; // Translate msg() values when rendering.
   better: "higher" | "lower" | null;
   format: "metric" | "ms" | "qps" | "percent" | "seconds";
   values: Array<Stat | null>;
-  stage?: boolean; // строки стадий свёрнуты по умолчанию
+  stage?: boolean; // Stage rows are collapsed by default.
 }
 
 const has = (summary: Summary | null | undefined, key: string): Stat | null => {
@@ -45,7 +42,7 @@ export function metricRows(runs: CompareRun[], k: number): MetricRow[] {
   const rows: MetricRow[] = [];
   const add = (key: string, label: string, group: string, better: MetricRow["better"], format: MetricRow["format"], stage = false) => {
     const values = runs.map((run) => has(run.summary, key));
-    // доли кэша есть в старых summary и при выключенном кэше (нули): строка из одних нулей ничего не говорит
+    // Older summaries include zero cache rates even when disabled; omit all-zero rows.
     const empty = group === CACHE_GROUP ? values.every((v) => !v?.mean) : values.every((v) => v === null);
     if (!empty) rows.push({ key, label, group, better, format, values, stage });
   };
@@ -64,8 +61,8 @@ export function metricRows(runs: CompareRun[], k: number): MetricRow[] {
 
 export interface Delta {
   abs: number;
-  rel: number | null; // доля от базового; null — базовый 0
-  noise: boolean; // |Δ| не больше суммы std: в пределах разброса повторов
+  rel: number | null; // Relative to baseline; null when the baseline is zero.
+  noise: boolean; // Within repeat variation when |delta| does not exceed the sum of standard deviations.
 }
 
 export function delta(base: Stat | null, other: Stat | null): Delta | null {
@@ -75,7 +72,7 @@ export function delta(base: Stat | null, other: Stat | null): Delta | null {
   return { abs, rel: base.mean !== 0 ? abs / Math.abs(base.mean) : null, noise: spread > 0 && Math.abs(abs) <= spread };
 }
 
-/** k и метрики doc-уровня, которые есть хотя бы у одного прогона: оси общего графика. */
+/** Union of doc-level metrics and k values for shared chart axes. */
 export function qualityAxes(runs: CompareRun[]): { ks: number[]; metrics: Metric[] } {
   const grids = runs.flatMap((run) => (run.summary ? [qualityGrid(run.summary, "doc")] : []));
   const ks = [...new Set(grids.flatMap((g) => g.ks))].sort((a, b) => a - b);
@@ -83,7 +80,7 @@ export function qualityAxes(runs: CompareRun[]): { ks: number[]; metrics: Metric
   return { ks, metrics };
 }
 
-/** «Качество по k» для нескольких прогонов: линия на прогон, цвет — позиция прогона в ids. */
+/** One quality curve per run; color follows its position in ids. */
 export function qualityByRun(runs: CompareRun[], metric: Metric, ks: number[], mode: QualityMode, labels: string[]): QualityByKData {
   return {
     ks,
@@ -99,7 +96,7 @@ export function qualityByRun(runs: CompareRun[], metric: Metric, ks: number[], m
   };
 }
 
-/** Полоса стадий на прогон; стадии — объединение по прогонам, в порядке конвейера. */
+/** One stage bar per run, using the union of stages in pipeline order. */
 export function stageRowsByRun(runs: CompareRun[], percentile: number, labels: string[]): { stages: Stage[]; rows: StageBarRow[] } {
   const grids = runs.map((run) => (run.summary ? latencyGrid(run.summary) : null));
   const present = new Set(grids.flatMap((g) => g?.stages ?? []));
@@ -114,17 +111,14 @@ export function stageRowsByRun(runs: CompareRun[], percentile: number, labels: s
   };
 }
 
-/**
- * Подписи прогонов на графиках: имя сценария, а если оно повторяется — с временем постановки.
- * Время берётся из id (`<name>_<UTC>`), он уникален.
- */
+/** Label runs by scenario; append the UTC timestamp from the unique run ID for duplicate names. */
 export function runLabels(runs: CompareRun[]): string[] {
   const counts = new Map<string, number>();
   for (const run of runs) counts.set(run.scenario, (counts.get(run.scenario) ?? 0) + 1);
   return runs.map((run) => {
     if ((counts.get(run.scenario) ?? 0) < 2) return run.scenario;
     const stamp = /_(\d{8}T\d{6}Z(?:-\d+)?)$/.exec(run.id)?.[1];
-    // «20261024T180917Z-2» → «24.10 18:09-2» (UTC, как в id)
+    // 20261024T180917Z-2 -> 24.10 18:09-2 (UTC).
     return stamp ? `${run.scenario} ${stamp.slice(6, 8)}.${stamp.slice(4, 6)} ${stamp.slice(9, 11)}:${stamp.slice(11, 13)}${stamp.includes("-") ? stamp.slice(stamp.indexOf("-")) : ""}` : run.id;
   });
 }
@@ -132,7 +126,7 @@ export function runLabels(runs: CompareRun[]): string[] {
 export type Kind = "config" | "data" | "env";
 export const KIND_ORDER: Kind[] = ["config", "data", "env"];
 
-/** Различия по классам; путь без «scenario.» — секция видна по группе. */
+/** Group differences by class; omit the redundant scenario prefix. */
 export function diffGroups(differences: Compare["differences"]): Array<{ kind: Kind; items: Array<{ path: string; display: string; values: unknown[] }> }> {
   return KIND_ORDER.map((kind) => ({
     kind,
@@ -140,11 +134,11 @@ export function diffGroups(differences: Compare["differences"]): Array<{ kind: K
   })).filter((g) => g.items.length > 0);
 }
 
-/** Различия env, которые есть всегда и мало что значат: размер и сегменты коллекции. */
+/** Low-signal environment differences: collection size and segment count. */
 const NOISY_ENV = /^env\.services\.storage\.[^.]+\.(points|indexed_vectors|segments)$/;
 export const isNoisyEnv = (path: string) => NOISY_ENV.test(path);
 
-/** Значение различия коротко: строки как есть, остальное — компактный JSON. */
+/** Render strings directly and other values as compact JSON. */
 export function showValue(value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (typeof value === "string") return value;

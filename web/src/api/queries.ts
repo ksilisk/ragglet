@@ -3,10 +3,10 @@ import { ApiProblem, api, unwrap, type S } from "./client";
 import type { RepeatRows } from "../analysis/perQuery";
 import type { operations } from "./schema";
 
-// Интервалы опроса (ragglet-31 §3). Скрытая вкладка браузера не опрашивает:
-// refetchIntervalInBackground по умолчанию false.
+// Hidden browser tabs do not poll: refetchIntervalInBackground defaults to false.
+
 export const POLL = {
-  active: 1000, // страница прогона / сборки в queued или running
+  active: 1000, // queued or running run/build page
   log: 2000,
   tasksBusy: 2000,
   tasksIdle: 10000,
@@ -20,7 +20,7 @@ export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        // 4xx не лечится повтором; сеть и 5xx — одна попытка
+        // Do not retry 4xx; retry network errors and 5xx once.
         retry: (count, error) => !(error instanceof ApiProblem && error.status >= 400 && error.status < 500) && count < 1,
         refetchOnWindowFocus: true,
       },
@@ -57,7 +57,7 @@ export const keys = {
 };
 
 // -----------------------
-// Стенд и задачи
+// Stand and tasks.
 // -----------------------
 
 export function useStand(interval: number = POLL.standPage) {
@@ -88,7 +88,7 @@ export function useCancelTask() {
 }
 
 // -----------------------
-// Meta, библиотека, коллекции, датасеты
+// Metadata, library, collections and datasets.
 // -----------------------
 
 export function useScenarioMeta() {
@@ -116,7 +116,7 @@ export function useDatasets() {
 }
 
 // -----------------------
-// Прогоны и сборки
+// Runs and builds.
 // -----------------------
 
 export function useRuns(query: RunsQuery, interval: number | false = POLL.list) {
@@ -137,7 +137,7 @@ export function useBuilds(query: BuildsQuery, interval: number | false = POLL.li
   });
 }
 
-/** Лёгкий статус без include: опрос раз в секунду, пока задача активна. */
+/** Poll lightweight status once per second while the task is active. */
 export function useRun(id: string | null | undefined) {
   return useQuery({
     queryKey: keys.run(id ?? ""),
@@ -156,7 +156,7 @@ export function useBuild(id: string | null | undefined) {
   });
 }
 
-/** Тяжёлые поля прогона (summary, manifest, scenario) — один раз, без опроса. */
+/** Fetch summary, manifest and scenario once, without polling. */
 export function useRunInclude(id: string, include: "summary" | "manifest" | "scenario", enabled = true) {
   return useQuery({
     queryKey: keys.runInclude(id, include),
@@ -187,10 +187,7 @@ export function useRunArtifacts(id: string, enabled = true) {
 
 const COLUMNS_PAGE = 5000;
 
-/**
- * Per-query колонками для графиков (ragglet-32 §3): все запросы всех записанных повторов, только поля
- * `fields`. Результаты завершённого прогона не меняются — без срока и без опроса.
- */
+/** Fetch only the requested fields for all recorded repeats. Completed run results are immutable, so cache indefinitely without polling. */
 export function useRunColumns(id: string, fields: string[], enabled = true) {
   return useQuery({
     queryKey: [...keys.runInclude(id, "columns"), fields.join(",")],
@@ -215,7 +212,7 @@ export function useRunColumns(id: string, fields: string[], enabled = true) {
 
 export type QueriesQuery = NonNullable<operations["list_queries_v1_runs__run_id__queries_get"]["parameters"]["query"]>;
 
-/** Страница «Запросов»: фильтры, сортировка и страницы — на сервере (ragglet-32 §7). */
+/** Query pagination, filtering and sorting run on the server. */
 export function useRunQueries(id: string, query: QueriesQuery, enabled = true) {
   return useQuery({
     queryKey: [...keys.runInclude(id, "queries"), query],
@@ -227,7 +224,7 @@ export function useRunQueries(id: string, query: QueriesQuery, enabled = true) {
   });
 }
 
-/** Деталь запроса для панели: оценки qrels, заголовки и тексты чанков. */
+/** Query details: qrels grades, titles and chunk texts. */
 export function useQueryDetail(id: string, qid: string | null, repeat: number) {
   return useQuery({
     queryKey: [...keys.runInclude(id, "query"), repeat, qid],
@@ -238,7 +235,7 @@ export function useQueryDetail(id: string, qid: string | null, repeat: number) {
   });
 }
 
-/** Сравнение прогонов (ragglet-32 §9): различия, вердикт и summary всех прогонов одним ответом. */
+/** Fetch differences, comparability and run summaries together. */
 export function useCompare(ids: string[]) {
   return useQuery({
     queryKey: ["runs", "compare", ids.join(",")],

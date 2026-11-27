@@ -13,9 +13,8 @@ from ragglet.registry.protocol import BuildRecord, Origin, RunRecord
 ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
 ConfigId = Annotated[str, StringConstraints(pattern=ID_PATTERN)]
 
-# -----------------------
-# Библиотека
-# -----------------------
+
+# Library
 
 
 class CollectionRef(BaseModel):
@@ -25,24 +24,24 @@ class CollectionRef(BaseModel):
 
 class ConfigDocument(BaseModel):
     id: str
-    yaml: str  # текст файла как есть, с комментариями
-    updated_at: datetime  # mtime файла
-    etag: str  # sha256 текста, первые 16 hex
+    yaml: str  # Original YAML, including comments.
+    updated_at: datetime  # File mtime.
+    etag: str  # First 16 hex characters of the content SHA-256.
     valid: bool
-    problem: Problem | None = None  # почему невалиден (черновик)
+    problem: Problem | None = None  # Validation error for drafts.
 
 
 class ConfigWrite(BaseModel):
     yaml: str
-    etag: str | None = None  # версия, с которой начата правка; None — файла ещё нет
+    etag: str | None = None  # Version being edited; None when creating a file.
 
 
 class ScenarioCreate(BaseModel):
-    """Ровно одно из yaml / from_run."""
+    """Exactly one of yaml or from_run is required."""
 
-    yaml: str | None = None  # id берётся из name
-    from_run: str | None = None  # id прогона: берётся его snapshot
-    name: ConfigId | None = None  # обязательно вместе с from_run
+    yaml: str | None = None  # ID comes from name.
+    from_run: str | None = None  # Run ID whose snapshot is copied.
+    name: ConfigId | None = None  # Required with from_run.
 
     @model_validator(mode="after")
     def _one_source(self) -> ScenarioCreate:
@@ -54,7 +53,7 @@ class ScenarioCreate(BaseModel):
 
 
 class IndexProfileCreate(BaseModel):
-    yaml: str  # id берётся из поля id
+    yaml: str  # ID comes from the YAML id field.
 
 
 class Pipeline(BaseModel):
@@ -72,7 +71,7 @@ class RunBrief(BaseModel):
     id: str
     state: TaskState
     enqueued_at: datetime
-    ndcg_at_10: float | None = None  # doc_ndcg@10, среднее по повторам; None — нет в summary
+    ndcg_at_10: float | None = None  # doc_ndcg@10 averaged over repeats; None if absent from summary.
 
 
 class BuildBrief(BaseModel):
@@ -88,8 +87,8 @@ class ScenarioItem(BaseModel):
     valid: bool
     description: str | None = None
     tags: list[str] = []
-    dataset: str | None = None  # "hf:BeIR/nfcorpus"; None у черновика без dataset
-    collections: list[CollectionRef] = []  # цели storage
+    dataset: str | None = None  # E.g. hf:BeIR/nfcorpus; None for drafts without a dataset.
+    collections: list[CollectionRef] = []  # Storage targets.
     pipeline: Pipeline | None = None
     last_run: RunBrief | None = None
 
@@ -105,9 +104,8 @@ class IndexProfileItem(BaseModel):
     targets: list[CollectionRef] = []
     last_build: BuildBrief | None = None
 
-# -----------------------
-# Meta, стенд, коллекции, датасеты
-# -----------------------
+
+# Metadata, stand, collections and datasets
 
 
 class DatasetSourceMeta(BaseModel):
@@ -117,13 +115,13 @@ class DatasetSourceMeta(BaseModel):
 
 class ScenarioMeta(BaseModel):
     json_schema: dict[str, Any]  # ScenarioConfig.model_json_schema()
-    defaults: dict[str, Any]  # умолчания всех полей, включая default_factory: в схеме их нет
-    load_models: dict[str, dict[str, Any]]  # run.load.type -> JSON Schema параметров модели
+    defaults: dict[str, Any]  # Includes default_factory values omitted from JSON Schema.
+    load_models: dict[str, dict[str, Any]]  # run.load.type -> parameter JSON Schema.
     dataset_sources: list[DatasetSourceMeta]
-    storage_backends: list[str]  # реализованные
-    retrieval_strategies: list[str]  # реализованные
+    storage_backends: list[str]  # Supported implementations.
+    retrieval_strategies: list[str]  # Supported implementations.
     metrics: dict[Literal["doc", "chunk"], list[str]]
-    latency_steps: list[str]  # стадии, для которых ядро пишет lat_*_ms
+    latency_steps: list[str]  # Stages with recorded lat_*_ms values.
 
 
 class IndexProfileMeta(BaseModel):
@@ -138,7 +136,7 @@ class ServiceStatus(BaseModel):
     available: bool
     version: str | None = None
     error: str | None = None  # "ConnectError: All connection attempts failed"
-    collections: int | None = None  # только у Qdrant
+    collections: int | None = None  # Qdrant only.
 
 
 class ProgressOut(BaseModel):
@@ -176,13 +174,13 @@ class TaskItem(BaseModel):
 
 
 class StandStatus(BaseModel):
-    qdrant: list[ServiceStatus]  # по qdrant_endpoints из конфига сервера
-    redis: ServiceStatus | None  # None — redis_url не задан
-    compute: dict[str, Any]  # где будет считать модель: {"device": "mps", ...}
+    qdrant: list[ServiceStatus]  # From the server's qdrant_endpoints setting.
+    redis: ServiceStatus | None  # None when redis_url is unset.
+    compute: dict[str, Any]  # Model execution device, e.g. {"device": "mps"}.
     system: dict[str, Any]
     commit: str | None
     python: str
-    env: dict[str, bool]  # переменная из generation.api_key_env -> задана ли
+    env: dict[str, bool]  # generation.api_key_env variable -> whether it is set.
     current: TaskItem | None
     queued: int
 
@@ -195,10 +193,10 @@ class CollectionItem(BaseModel):
     points: int | None
     indexed_vectors: int | None
     segments: int
-    params: dict[str, Any] | None  # None — не один безымянный вектор
-    ragglet: dict[str, Any] | None  # метаданные ragglet целиком; None — их нет или они неполные
-    used_by: list[str]  # сценарии библиотеки, у которых коллекция среди целей storage
-    profiles: list[str]  # профили библиотеки, которые её собирают
+    params: dict[str, Any] | None  # None unless there is a single unnamed vector.
+    ragglet: dict[str, Any] | None  # Complete Ragglet metadata; None if missing or incomplete.
+    used_by: list[str]  # Scenarios using the collection as a storage target.
+    profiles: list[str]  # Profiles that build the collection.
 
 
 class IndexList(BaseModel):
@@ -207,7 +205,7 @@ class IndexList(BaseModel):
 
 
 class LocalDataset(BaseModel):
-    id: str  # как писать в dataset.id: "datasets/my-dataset"
+    id: str  # Path suitable for dataset.id, e.g. datasets/my-dataset.
     splits: list[str]
 
 
@@ -220,28 +218,27 @@ class DatasetList(BaseModel):
     local: list[LocalDataset]
     hf: list[HfDataset]
 
-# -----------------------
-# Прогоны и сборки
-# -----------------------
+
+# Runs and builds
 
 
 class RunRequest(BaseModel):
-    scenario: str  # YAML-текст сценария: конфиг передаётся только содержимым
-    scenario_id: ConfigId | None = None  # ссылка для реестра: из какого сценария библиотеки прогон
+    scenario: str  # Scenario YAML content, never a file path.
+    scenario_id: ConfigId | None = None  # Source library scenario reference for the registry.
     dry_run: bool = False
-    tags: list[str] = []  # метки прогона в реестре, сверх scenario.tags
+    tags: list[str] = []  # Run tags in addition to scenario.tags.
 
 
 class BuildRequest(BaseModel):
-    profile: str  # YAML-текст профиля
-    profile_id: ConfigId | None = None  # ссылка для реестра: из какого профиля библиотеки сборка
+    profile: str  # Profile YAML content.
+    profile_id: ConfigId | None = None  # Source library profile reference for the registry.
     dry_run: bool = False
 
 
 class RunPlanOut(BaseModel):
     repeats: int
     queries_per_repeat: int
-    total: int  # то же total, что у progress("queries", …)
+    total: int  # Matches total in progress("queries", ...).
     load: dict[str, Any]  # {"type": "closed", "concurrency": 16}
 
 
@@ -266,8 +263,8 @@ class TargetCheck(BaseModel):
 class RunCheck(BaseModel):
     scenario: str  # name
     dataset: DatasetCheck
-    index: dict[str, Any]  # метаданные ragglet primary target
-    params: dict[str, Any] | None  # параметры коллекции primary target
+    index: dict[str, Any]  # Primary target's Ragglet metadata.
+    params: dict[str, Any] | None  # Primary target's collection parameters.
     targets: list[TargetCheck]
     plan: RunPlanOut
     warnings: list[ProblemIssue]
@@ -279,16 +276,16 @@ class BuildTargetCheck(BaseModel):
     collection: str
     reachable: bool
     error: str | None = None
-    exists: bool | None = None  # None — endpoint недоступен
+    exists: bool | None = None  # None when the endpoint is unavailable.
     status: str | None = None
     points: int | None = None
-    built_at: str | None = None  # из метаданных ragglet
+    built_at: str | None = None  # From Ragglet metadata.
     index_profile_id: str | None = None
-    used_by: list[str] = []  # сценарии библиотеки
+    used_by: list[str] = []  # Library scenarios.
 
 
 class BuildCheck(BaseModel):
-    profile: str  # id профиля
+    profile: str
     dataset: str  # label
     corpus_sha256: str
     documents: int
@@ -314,7 +311,7 @@ class TaskErrorOut(BaseModel):
     type: str
     message: str
     qid: str | None = None
-    problem: Problem | None = None  # второй preflight при старте не прошёл
+    problem: Problem | None = None  # Preflight failed again when the task started.
 
     @classmethod
     def build(cls, failure: TaskFailure | None) -> TaskErrorOut | None:
@@ -330,12 +327,12 @@ Phase = Literal["preparing", "progress", "finishing"]
 
 
 class _Live(BaseModel):
-    """То, что у прогона и сборки склеивается из реестра и менеджера задач."""
+    """Run/build state merged from the registry and job manager."""
 
     state: TaskState
-    phase: Phase | None = None  # только при running
+    phase: Phase | None = None  # Only while running.
     position: int | None = None
-    progress: ProgressOut | None = None  # у завершённой — на момент конца
+    progress: ProgressOut | None = None  # Frozen at completion for finished tasks.
     enqueued_at: datetime
     started_at: datetime | None = None
     finished_at: datetime | None = None
@@ -348,11 +345,11 @@ def live_fields(record: RunRecord | BuildRecord, status: TaskStatus | None) -> d
     phase: Phase | None = None
     if state is TaskState.RUNNING:
         if progress is None:
-            phase = "preparing"  # preflight, загрузка моделей, индекс BM25
+            phase = "preparing"  # Preflight, model loading and BM25 indexing.
         elif progress.done < progress.total:
             phase = "progress"
         else:
-            phase = "finishing"  # запись summary или метаданных
+            phase = "finishing"  # Writing summary or metadata.
     return {
         "state": state,
         "phase": phase,
@@ -376,36 +373,36 @@ ScenarioFile = Literal["unchanged", "changed", "deleted"]
 class RunStatus(_Live):
     id: str
     scenario: str  # name
-    scenario_id: str | None  # ссылка на сценарий библиотеки, если её передали
-    etag: str | None  # None — прогон импортирован из каталога: текста сценария не было
-    origin: Origin  # import — каталог без записи реестра: CLI до ragglet-37 и старые прогоны
-    run_dir: str  # каталог прогона, как его видит сервер: results/[<group>/]<id> от его рабочего каталога
-    scenario_file: ScenarioFile | None = None  # файл сценария библиотеки против etag; None — ссылки нет
-    plan: RunPlanOut | None  # None — импортирован: плана preflight не было
+    scenario_id: str | None  # Source library scenario, if supplied.
+    etag: str | None  # None for imported runs without original scenario YAML.
+    origin: Origin  # Import: a legacy directory without a registry record.
+    run_dir: str  # Server-side path: results/[<group>/]<id>, relative to its working directory.
+    scenario_file: ScenarioFile | None = None  # Library file compared with its etag; None without a reference.
+    plan: RunPlanOut | None  # None for imported runs without a preflight plan.
     dataset: str
     collection: str
     tags: list[str]
-    warnings: list[ProblemIssue]  # preflight при постановке
-    summary: RunSummaryOut | None = None  # ?include=summary: summary.json и summary.aggregate.json как есть
+    warnings: list[ProblemIssue]  # Preflight results at enqueue time.
+    summary: RunSummaryOut | None = None  # ?include=summary: raw summary.json and summary.aggregate.json.
     manifest: dict[str, Any] | None = None  # ?include=manifest
-    scenario_yaml: str | None = None  # ?include=scenario: snapshot для «Повторить» и «Открыть как сценарий»
+    scenario_yaml: str | None = None  # ?include=scenario: snapshot for rerunning or creating a scenario.
 
 
 class BuildStatus(_Live):
     id: str
-    profile: str  # id профиля
+    profile: str
     profile_id: str | None
     etag: str
-    build_dir: str  # каталог сборки, как его видит сервер
+    build_dir: str  # Server-side build directory.
     dataset: str
     targets: list[CollectionRef]
     warnings: list[ProblemIssue]
-    result: dict[str, Any] | None = None  # documents и записанные метаданные
+    result: dict[str, Any] | None = None  # Document count and persisted metadata.
     profile_yaml: str | None = None  # ?include=profile
 
 
 class CompareRun(BaseModel):
-    """Прогон на странице сравнения: шапка и summary как есть."""
+    """Run header and raw summary for comparison."""
 
     id: str
     scenario: str  # name
@@ -415,28 +412,28 @@ class CompareRun(BaseModel):
     collection: str
     tags: list[str]
     has_manifest: bool
-    summary: RunSummaryOut | None  # как ?include=summary; None — summary нет
+    summary: RunSummaryOut | None  # As in ?include=summary; None when unavailable.
 
 
 class CompareDifference(BaseModel):
     kind: Literal["data", "config", "env"]
     path: str  # "scenario.rerank.enabled", "env.compute.device"
-    values: list[Any]  # по одному на прогон, в порядке ids; None — ключа нет
+    values: list[Any]  # One value per run in ID order; None for missing keys.
 
 
 class RunCompare(BaseModel):
-    """Сравнение прогонов (ragglet-32 §9): различия из compare_trees и вердикт сопоставимости."""
+    """Run differences from compare_trees and their comparability verdict."""
 
     runs: list[CompareRun]
     differences: list[CompareDifference]
-    quality_comparable: bool | None  # нет различий data; None — у кого-то нет manifest
-    latency_comparable: bool | None  # нет различий env.system / env.compute / env.services
-    confounders: list[str]  # прочие пути env: commit, python, index.build_env.*
-    missing_manifest: list[str]  # id прогонов без manifest: сравнивался только конфиг
+    quality_comparable: bool | None  # No data differences; None if any manifest is missing.
+    latency_comparable: bool | None  # No env.system, env.compute or env.services differences.
+    confounders: list[str]  # Other env differences: commit, python, index.build_env.*.
+    missing_manifest: list[str]  # Runs without manifests: only configs were compared.
 
 
 class RunItem(BaseModel):
-    """Строка списка прогонов: запись реестра и колонки сводки, без чтения per-query."""
+    """Run list row with summary columns; no per-query reads."""
 
     id: str
     scenario: str  # name
@@ -450,9 +447,9 @@ class RunItem(BaseModel):
     duration_s: float | None  # finished_at − started_at
     dataset: str
     collection: str
-    tags: list[str]  # теги записи и сценария
-    repeats: int | None  # из summary.aggregate
-    ndcg: float | None  # doc_ndcg@k, среднее по повторам
+    tags: list[str]  # Registry and scenario tags.
+    repeats: int | None  # From summary.aggregate.
+    ndcg: float | None  # doc_ndcg@k averaged over repeats.
     recall: float | None  # doc_recall@k
     p50_ms: float | None  # lat_total_p50
     p95_ms: float | None  # lat_total_p95
@@ -461,14 +458,14 @@ class RunItem(BaseModel):
 
 
 class RunList(BaseModel):
-    k: int  # для ndcg и recall
+    k: int  # For nDCG and Recall.
     total: int
     items: list[RunItem]
 
 
 class BuildItem(BaseModel):
     id: str
-    profile: str  # id профиля
+    profile: str
     profile_id: str | None
     build_dir: str
     state: TaskState
@@ -478,7 +475,7 @@ class BuildItem(BaseModel):
     duration_s: float | None
     dataset: str
     targets: list[CollectionRef]
-    documents: int | None  # из result
+    documents: int | None  # From result.
 
 
 class BuildList(BaseModel):
@@ -488,54 +485,54 @@ class BuildList(BaseModel):
 
 class ArtifactOut(BaseModel):
     name: str
-    size: int  # байт
+    size: int  # Bytes.
     modified_at: datetime
 
 
 class QueryPageOut(BaseModel):
     repeat: int
-    repeats: list[int]  # какие повторы записаны: у упавшего прогона — частичные результаты
+    repeats: list[int]  # Available repeats, including partial results from failed runs.
     source: str  # "per_query.repeat0.parquet"
-    columns: list[str]  # колонки строк: у старых поколений формата их меньше
+    columns: list[str]  # Available columns; older formats have fewer.
     total: int
-    items: list[dict[str, Any]]  # скалярные колонки per-query и first_relevant_rank; NaN -> null
+    items: list[dict[str, Any]]  # Scalar per-query columns and first_relevant_rank; NaN becomes null.
 
 
 class Availability(BaseModel):
     available: bool
-    code: str | None = None  # почему нет: dataset.not_local, dataset.changed, index.rebuilt, index.unreachable, …
+    code: str | None = None  # Unavailability reason, e.g. dataset.changed, index.rebuilt or index.unreachable.
     message: str | None = None
 
 
 class TruthDoc(BaseModel):
-    doc_id: str  # из truth_ids строки
-    doc_rank: int | None  # ранг в final_doc_ids; None — не найден
-    grade: int | None = None  # оценка из qrels датасета; None — см. QueryDetail.grades
-    title: str | None = None  # из корпуса датасета, если он тот же, что у прогона
+    doc_id: str  # From the row's truth_ids.
+    doc_rank: int | None  # Rank in final_doc_ids; None if not retrieved.
+    grade: int | None = None  # Dataset qrels grade; see QueryDetail.grades if None.
+    title: str | None = None  # From the corpus if it still matches the run's dataset.
 
 
 class ResultChunk(BaseModel):
-    rank: int  # позиция в final_ids, с 1
+    rank: int  # One-based position in final_ids.
     chunk_id: str
-    doc_id: str  # из chunk_id «<doc_id>#<chunk_index>» — контракт сборки
-    doc_rank: int | None  # ранг документа в final_doc_ids: по нему считаются doc-метрики
-    relevant: bool  # doc_id в truth_ids строки
-    rerank_score: float | None  # по chunk_id из reranked_ids и rerank_scores
-    in_context: bool | None  # None — context выключен
-    grade: int | None = None  # оценка документа по qrels; 0 — не релевантен
-    title: str | None = None  # payload Qdrant, иначе заголовок документа из корпуса
-    text: str | None = None  # payload Qdrant; None — см. QueryDetail.texts
+    doc_id: str  # Derived from the <doc_id>#<chunk_index> chunk ID contract.
+    doc_rank: int | None  # Rank in final_doc_ids, used by document-level metrics.
+    relevant: bool  # Whether doc_id appears in the row's truth_ids.
+    rerank_score: float | None  # Matched by chunk_id in reranked_ids and rerank_scores.
+    in_context: bool | None  # None when context is disabled.
+    grade: int | None = None  # Document qrels grade; 0 means irrelevant.
+    title: str | None = None  # Qdrant payload, falling back to the corpus document title.
+    text: str | None = None  # Qdrant payload; see QueryDetail.texts if None.
 
 
 class QueryDetail(BaseModel):
     qid: str
     repeat: int
     query: str
-    row: dict[str, Any]  # строка per-query целиком: задержки, метрики, контекст, ответ
+    row: dict[str, Any]  # Full per-query row: timings, metrics, context and answer.
     truth: list[TruthDoc]
-    results: list[ResultChunk]  # пусто у прогонов без final_doc_ids
-    grades: Availability  # оценки и заголовки из датасета прогона
-    texts: Availability  # тексты чанков из Qdrant, пока коллекция той же сборки
+    results: list[ResultChunk]  # Empty for runs without final_doc_ids.
+    grades: Availability  # Grades and titles from the run's dataset.
+    texts: Availability  # Chunk text from Qdrant while the collection matches the original build.
 
 
 class LogChunkOut(BaseModel):

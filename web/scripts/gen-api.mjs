@@ -1,6 +1,6 @@
-// Типы клиента из OpenAPI сервера: поднимает create_app() через uv (без сети и без сервера),
-// пишет схему во временный файл и генерирует src/api/schema.d.ts. Файл лежит в репозитории:
-// сборка UI не требует Python.
+// Generate client types from create_app() through uv, without starting a server.
+// Commit schema.d.ts so UI builds do not need Python.
+
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

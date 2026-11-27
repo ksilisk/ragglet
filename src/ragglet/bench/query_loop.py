@@ -27,15 +27,15 @@ from ragglet.retrieval.merge import RetrievedItem
 from ragglet.retrieval.sources import active_sources
 from ragglet.retrieval.timing import RetrievalTimings
 
-if TYPE_CHECKING:  # только аннотация: модуль не должен тянуть torch (его импортирует API)
+if TYPE_CHECKING:  # Type annotation only: this API-imported module must not load torch.
     from ragglet.modules.embedders.st_embedder import SentenceTransformerEmbedder
 
 STAGES = ("embed", "retrieve", "rerank", "context", "generation")
-LATENCY_STEPS = (*STAGES, "sources", "merge", "total")  # подоперации retrieval не входят в STAGES
+LATENCY_STEPS = (*STAGES, "sources", "merge", "total")  # Retrieval suboperations are not included in STAGES.
 
 
 def _lap(lat: dict[str, float], stage: str, start: float, done: bool = True) -> float:
-    """Задержка пишется, только если этап отработал: пустое значение не попадает в перцентили."""
+    """Record latency only for completed stages; missing values are excluded from percentiles."""
     now = time.perf_counter()
     if done:
         lat[stage] = (now - start) * 1000.0
@@ -44,9 +44,8 @@ def _lap(lat: dict[str, float], stage: str, start: float, done: bool = True) -> 
 
 class _Launcher:
     """
-    Ядро прогона: выполняет запросы по вызовам модели нагрузки и ведёт учёт. Гарантии не
-    зависят от модели: каждый запрос запущен ровно один раз, строки в порядке списка,
-    первая неожиданная ошибка останавливает всё и выходит наружу как есть, с qid.
+    Run each query exactly once and keep rows in input order. The first unexpected error stops the
+    run and propagates unchanged with its qid, regardless of load model.
     """
 
     def __init__(
@@ -137,7 +136,7 @@ async def run_queries_once(
         retrieval_diagnostics = RetrievalDiagnostics()
 
         try:
-            # бюджет идёт с планового момента: ожидание старта входит в него
+            # The timeout budget includes waiting until the scheduled start.
             with anyio.fail_after(max(0.0, planned_at + total_budget - anyio.current_time())):
                 t = time.perf_counter()
                 retrieved_items, ret_cache = caches.get_retrieval(it.query)
@@ -150,7 +149,7 @@ async def run_queries_once(
                     retrieved_items = await retrieve_items(
                         cfg, backends, it.query, vec, timings=retrieval_timings, diagnostics=retrieval_diagnostics,
                     )
-                    # Синхронный merge может пересечь дедлайн до доставки отмены event loop.
+                    # Synchronous merge may cross the deadline before the event loop delivers cancellation.
                     if anyio.current_time() >= planned_at + total_budget:
                         raise StageTimeout("total")
                     if retrieval_diagnostics.status == "complete":
@@ -215,7 +214,7 @@ async def run_queries_once(
             lat_total_ms = (anyio.current_time() - planned_at) * 1000.0
 
         if outcome != "ok":
-            final_items = []  # ответа нет — промах, на каком бы этапе запрос ни остановился
+            final_items = []  # No answer counts as a miss, regardless of the stage that stopped.
         quality = evaluate_quality(cfg.metrics.quality, final_items, it.qrels)
 
         return {
@@ -254,5 +253,5 @@ async def run_queries_once(
 
     model = build_load_model(cfg.run.load.type, cfg.run.load.params, cfg.seed)
     launcher = _Launcher(list(items), run_one, on_done)
-    t0 = anyio.current_time()  # начало повтора; конец запроса = t_start_ms + lat_total_ms
+    t0 = anyio.current_time()  # Relative to repeat start; query end = t_start_ms + lat_total_ms.
     return pd.DataFrame(await launcher.run(model))

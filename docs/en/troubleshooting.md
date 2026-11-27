@@ -11,7 +11,7 @@ Native mode logs: `results/server.log`, `results/env.log`, `results/web.log`.
 For Docker:
 
 ```sh
-docker compose -f docker/docker-compose.yaml logs ragglet
+docker compose -f compose.yaml logs ragglet
 ```
 
 On macOS, check **Enable host networking** in Docker Desktop and restart it.

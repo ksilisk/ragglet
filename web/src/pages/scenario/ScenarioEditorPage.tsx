@@ -55,7 +55,7 @@ export default function ScenarioEditorPage() {
   return <ScenarioEditor key={id} doc={doc.data} meta={meta.data} />;
 }
 
-/** Секции открыты, если стадия включена или в черновике есть ошибки; нагрузка и таймауты свёрнуты. */
+/** Expand enabled stages and sections with draft errors; collapse load and timeouts. */
 function initialOpen(doc: S["ConfigDocument"]): Record<string, boolean> {
   const data = parseYaml(doc.yaml).data as Record<string, Record<string, unknown> | undefined> | null;
   const on = (section: string) => Boolean(data?.[section]?.enabled);
@@ -81,7 +81,7 @@ function ScenarioEditor({ doc, meta }: { doc: S["ConfigDocument"]; meta: S["Scen
   const indexes = useIndexes();
   const page = useEditorPage(store, "scenario", server);
 
-  // Подсказки знают выбранную коллекцию: датасет и модель индекса против сценария.
+  // Hints compare the selected index's dataset and model with the scenario.
   const hints = useCallback(
     (data: Record<string, unknown> | null) => {
       const storage = (data?.storage ?? {}) as { backend?: { endpoint?: string; collection?: string } };
@@ -98,14 +98,14 @@ function ScenarioEditor({ doc, meta }: { doc: S["ConfigDocument"]; meta: S["Scen
   const confirm = useConfirm();
   const location = useLocation();
 
-  // «Открыть в редакторе» со страницы упавшего прогона: проблемы второго preflight — у полей.
+  // Opening a failed run in the editor attaches execution preflight issues to fields.
   useEffect(() => {
     const problem = (location.state as { problem?: S["Problem"] } | null)?.problem;
     if (!problem) return;
     const check = checkFromProblem("task", problem);
     store.getState().setCheck(check);
     openErrorSections(check);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- один раз при открытии
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once when opened
   }, []);
 
   const onCheck = async () => {
@@ -113,7 +113,7 @@ function ScenarioEditor({ doc, meta }: { doc: S["ConfigDocument"]; meta: S["Scen
     if (out?.kind === "problems") openErrorSections(out.check);
   };
 
-  // Запустить = сохранить → dry-run → подтвердить предупреждения → 202 → страница прогона.
+  // Launch flow: save, dry-run, confirm warnings, enqueue and open the run page.
   const onLaunch = () =>
     page.run("launch", async () => {
       const result = await launch<S["RunCheck"]>({
@@ -252,7 +252,7 @@ function ScenarioHead({ actions, note, banners }: { actions: ReactNode; note: st
 }
 
 
-/** Отчёт preflight под панелью «Проверка» после успешного dry-run. */
+/** Show preflight results below the problems panel after a successful dry-run. */
 function runReport(check: CheckResult): ReactNode {
   const r = check.report as S["RunCheck"] | null;
   if (!r || !("plan" in r)) return null;

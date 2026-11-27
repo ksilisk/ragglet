@@ -10,18 +10,18 @@ export { loadECharts, type Build };
 
 type Lib = typeof import("./echarts");
 
-/** Ручка экспорта: карточка графика держит её и показывает меню «SVG / PNG» у себя в шапке. */
+/** Expose export actions to the chart card header. */
 export interface ChartExport {
   download(format: ExportFormat): Promise<void>;
 }
 
 export interface ChartProps<D> {
   build: Build<D>;
-  data: D; // мемоизированные данные: новая ссылка — новая опция
+  data: D; // Memoized data: a new reference rebuilds options.
   height: number;
-  label: string; // подпись для экранного диктора
+  label: string; // Screen reader label.
   exportRef?: RefObject<ChartExport | null>;
-  exportName?: string; // имя файла без расширения
+  exportName?: string; // Filename without extension.
 }
 
 export function Chart<D>({ build, data, height, label, exportRef, exportName }: ChartProps<D>) {

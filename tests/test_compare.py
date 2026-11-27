@@ -96,7 +96,7 @@ def test_trees_of_three_runs_keep_values_in_order():
         Spread("env", "env.compute.device", ("mps", "mps", "cpu")),
         Spread("config", "scenario.rerank.enabled", (False, True, False)),
     ]
-    # пара — то же, что compare_runs: одно правило для двух и для N
+    # Pairs and N-way comparisons use the same rules.
     assert compare_trees([a, b]) == [Spread("config", "scenario.rerank.enabled", (False, True))]
 
 
@@ -110,6 +110,6 @@ def test_verdict_by_class():
     assert verdict([data, knob]).quality_comparable is False
     assert verdict([machine, code]) == Verdict(quality_comparable=True, latency_comparable=False,
                                                confounders=["index.build_env.commit"])
-    # у одного прогона нет секции env (manifest до ragglet-23): задержки не сравнить
+    # A legacy manifest without env cannot support latency comparison.
     whole = Spread("env", "env", ({"commit": "c"}, None))
     assert verdict([whole]) == Verdict(quality_comparable=True, latency_comparable=False, confounders=[])

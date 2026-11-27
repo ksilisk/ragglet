@@ -1,4 +1,4 @@
-/* Классы артбордов канваса ragglet-15, перенесённые в компоненты ui/ один к одному. */
+/* Shared UI component styles. */
 
 /* .wrap, .card */
 .page {
@@ -148,7 +148,7 @@
   font-weight: 400;
 }
 
-/* .p — чипы конвейера */
+/* Pipeline chips. */
 .p {
   display: inline-flex;
   align-items: center;
@@ -166,7 +166,7 @@
   color: var(--s-run);
 }
 
-/* .f — фильтры-чипы */
+/* Filter chips. */
 .f {
   display: inline-flex;
   align-items: center;
@@ -185,7 +185,7 @@
   color: var(--accent);
 }
 
-/* переключатель «линии | столбики», «doc | chunk» */
+/* Segmented display selector. */
 .seg {
   display: inline-flex;
   border: 1px solid var(--input-border);
@@ -265,7 +265,7 @@
 .tbl.compact td {
   padding: 9px 12px;
 }
-/* класс r — глобальный (base.css): прижимает к правому краю и заголовок, и значения колонки */
+/* Global .r from base.css right-aligns both column headings and values. */
 .tbl :global(td.r),
 .tbl :global(th.r) {
   text-align: right;
@@ -458,7 +458,7 @@ textarea.inp {
   justify-content: flex-end;
 }
 
-/* меню ⋯ (Radix DropdownMenu) */
+/* Radix dropdown menu. */
 .menu {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -490,7 +490,7 @@ textarea.inp {
   color: var(--s-fail);
 }
 
-/* проблемы и плашки */
+/* Problems and notices. */
 .problem {
   border: 1px solid var(--danger-border);
   background: var(--danger-soft);

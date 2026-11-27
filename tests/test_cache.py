@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 from pydantic import ValidationError
-from test_load import (  # noqa: F401  # runtime — фикстура
+from test_load import (  # noqa: F401  # runtime is a fixture
     _Embedder,
     _example_rows,
     _items,
@@ -29,12 +29,12 @@ from ragglet.retrieval.backends import BackendRegistry
 
 pytestmark = pytest.mark.usefixtures("runtime")
 
-PREFIX = "emb:all-MiniLM-L6-v2@rev:1:"  # модель по умолчанию, ревизия из фейкового preflight
+PREFIX = "emb:all-MiniLM-L6-v2@rev:1:"  # Default model with the revision supplied by fake preflight.
 REDIS = {"type": "redis", "endpoint": "redis://r:6379/15"}
 
 
 class _Redis:
-    """Redis в памяти; data переживает прогоны, как настоящий."""
+    """In-memory Redis whose data survives between runs."""
 
     def __init__(self, data: dict[str, str]):
         self.data = data
@@ -95,7 +95,7 @@ async def _rows(cfg, items, embedder=None, store=None):
 
 
 async def _fill_namespace(items, namespace: str) -> None:
-    """Как заполняющий прогон, который остановили после этих запросов."""
+    """Simulate a cache-warming run stopped after these queries."""
     filler = RedisEmbeddingCache(REDIS["endpoint"], 60, "all-MiniLM-L6-v2", "rev", True, namespace=namespace)
     for it in items:
         await filler.set(it.query, [float(len(it.query))])
@@ -108,8 +108,8 @@ def _rates(res, col: str) -> list[float]:
 async def test_every_repeat_starts_with_empty_retrieval_cache(tmp_path):
     res = await run_module.run_scenario(_cache_scenario(tmp_path, 3, retrieval={"size": 100}))
 
-    assert _rates(res, "ret_hit_rate") == [0.0, 0.0, 0.0]  # раньше 0, 1, 1
-    assert _RunStore.created[0].calls == 3 * 20  # каждый повтор ходит в store
+    assert _rates(res, "ret_hit_rate") == [0.0, 0.0, 0.0]
+    assert _RunStore.created[0].calls == 3 * 20  # Each repeat queries the store.
     assert len(set(_rates(res, "doc_hit@1_mean"))) == 1
 
 
@@ -119,7 +119,7 @@ async def test_run_deletes_only_its_own_redis_keys(tmp_path, redis):
 
     res = await run_module.run_scenario(_cache_scenario(tmp_path, 2, embedding=REDIS))
 
-    assert _rates(res, "emb_hit_rate") == [0.0, 0.0]  # повтор 1 не видит записей повтора 0
+    assert _rates(res, "emb_hit_rate") == [0.0, 0.0]  # Repeat 1 cannot see entries from repeat 0.
     assert redis.clients[0].peak == 1 + 20
     assert redis.data == {foreign: "[1.0]"}
 
@@ -155,14 +155,14 @@ async def test_hit_rate_is_counted_not_averaged(tmp_path, redis):
     s = summarize_repeat(cfg, df)
 
     assert list(df["emb_cache"]) == ["hit"] * 3 + ["miss"] * 3
-    assert (s["emb_hits"], s["emb_misses"], s["emb_hit_rate"]) == (3, 3, 0.5)  # среднее накопленных долей: 0,81
+    assert (s["emb_hits"], s["emb_misses"], s["emb_hit_rate"]) == (3, 3, 0.5)  # Averaging cumulative ratios would give 0.81.
 
 
 async def test_hit_rate_does_not_depend_on_order_or_concurrency(tmp_path, redis):
     items = _items(6)
     warm = {it.qid for it in items[:3]}
     for namespace, load, order in (
-        ("reversed", None, items[3:] + items[:3]),  # среднее накопленных долей: 0,19
+        ("reversed", None, items[3:] + items[:3]),  # Averaging cumulative ratios would give 0.19.
         ("concurrent", {"concurrency": 2}, items),
     ):
         await _fill_namespace(items[:3], namespace)
@@ -185,7 +185,7 @@ async def test_retrieval_cache_hit_skips_embedding(tmp_path, redis):
 
     assert list(df["ret_cache"]) == ["miss", "hit"]
     assert df["emb_cache"][0] == "miss"
-    assert pd.isna(df["emb_cache"][1])  # вектор не понадобился, Redis не спрашивали
+    assert pd.isna(df["emb_cache"][1])  # No vector needed, so Redis is not queried.
     assert embedder.calls == store.calls == 1
     assert df["lat_embed_ms"].isna().tolist() == [False, True]
     assert df["lat_retrieve_ms"].notna().all()
@@ -194,14 +194,14 @@ async def test_retrieval_cache_hit_skips_embedding(tmp_path, redis):
 
 def test_total_latency_is_split_by_hit_and_miss(tmp_path):
     cfg = _cache_scenario(tmp_path, 1, embedding=REDIS)
-    df = _example_rows(cfg)  # lat_total: 100, 120, 150, 300 (таймаут), 120, 90
+    df = _example_rows(cfg)  # lat_total: 100, 120, 150, 300 (timeout), 120, 90.
     df["emb_cache"] = ["hit", "hit", "miss", "miss", "miss", None]
 
     s = summarize_repeat(cfg, df)
 
     assert (s["emb_hits"], s["emb_misses"], s["emb_hit_rate"]) == (2, 3, 0.4)
     assert s["lat_total_emb_hit_p50"] == 110
-    assert s["lat_total_emb_miss_p50"] == 150  # таймаут в своём срезе; без него было бы 135
+    assert s["lat_total_emb_miss_p50"] == 150  # Include the timeout in its slice; excluding it would give 135.
 
 
 def test_summary_has_cache_fields_only_for_enabled_layers(tmp_path):
@@ -209,7 +209,7 @@ def test_summary_has_cache_fields_only_for_enabled_layers(tmp_path):
     both = _cache_scenario(tmp_path, 1, retrieval={"size": 10}, embedding=REDIS)
     df = _example_rows(plain)
     df["ret_cache"] = "hit"
-    df["emb_cache"] = None  # все ответы из LRU, к Redis не обращались
+    df["emb_cache"] = None  # All answers come from LRU; Redis is not queried.
 
     off = summarize_repeat(plain, df)
     on = summarize_repeat(both, df)

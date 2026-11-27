@@ -9,7 +9,7 @@ import { ErrorBox } from "../../ui/ProblemView";
 import k from "../../ui/kit.module.css";
 import { ID_PATTERN, LIBRARY, createDocument, invalidateLibrary, type LibraryKind } from "./library";
 
-/** Диалог имени: дублировать, новый пустой, из прогона. Имя — id файла, поэтому [A-Za-z0-9_-]. */
+/** Name dialog for new or copied entries. File IDs allow only [A-Za-z0-9_-]. */
 export function NameDialog({ kind, open, onClose, title, initial, confirm, taken, onSubmit, children }: {
   kind: LibraryKind;
   open: boolean;
@@ -79,7 +79,7 @@ export function NameDialog({ kind, open, onClose, title, initial, confirm, taken
   );
 }
 
-/** Новый из YAML: вставить текст или выбрать файл; id берётся из name / id в тексте. */
+/** Create from pasted or uploaded YAML; read the ID from name/id. */
 export function ImportDialog({ kind, open, onClose }: { kind: LibraryKind; open: boolean; onClose: () => void }) {
   const t = useT();
   const [text, setText] = useState("");

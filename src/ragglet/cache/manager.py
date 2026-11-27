@@ -8,15 +8,14 @@ from ragglet.cache.retrieval_lru import LRURetrievalCache, RetrievalCacheEntry
 from ragglet.config.scenario import ScenarioConfig
 from ragglet.retrieval.merge import RetrievedItem
 
-Lookup = Literal["hit", "miss"] | None  # None — к слою не обращались: он выключен
+Lookup = Literal["hit", "miss"] | None  # None means the layer was disabled and not accessed.
 
 
 class CacheManager:
     """
-    Каждый повтор начинается с кэша в том состоянии, что на старте прогона. Без
-    cache.embedding.namespace ключи Redis принадлежат прогону и удаляются перед каждым
-    повтором и в конце. С namespace кэш общий для прогонов, за его состояние отвечает
-    исследователь, и ragglet его не чистит.
+    Each repeat starts with the initial cache state. Without cache.embedding.namespace, run-owned
+    Redis keys are cleared before each repeat and at the end. A namespace shares the cache across
+    runs; the researcher manages its state and Ragglet never clears it.
     """
 
     def __init__(self, cfg: ScenarioConfig, embedding_revision: str | None = None):
@@ -42,7 +41,7 @@ class CacheManager:
             self.ret_cache = LRURetrievalCache(size=cfg.cache.retrieval.size)
 
     async def reset(self) -> None:
-        """Перед повтором: убрать всё, что записал прогон."""
+        """Clear run-owned entries before each repeat."""
         if self.ret_cache is not None:
             self.ret_cache.clear()
         if self.emb_cache is not None and self._owns_emb_keys:
@@ -53,7 +52,7 @@ class CacheManager:
             return
         try:
             if self._owns_emb_keys:
-                await self.emb_cache.delete_written()  # при падении остаток истечёт по TTL
+                await self.emb_cache.delete_written()  # TTL removes leftover keys after a crash.
         finally:
             await self.emb_cache.close()
 
@@ -77,7 +76,7 @@ class CacheManager:
         return self.cfg.retrieval.merge.model_dump()
 
     def _retrieval_key(self, query: str) -> str:
-        # без вектора: кэш можно проверить до эмбеддинга
+        # Omit the vector so the cache can be checked before embedding.
         return LRURetrievalCache.make_key(
             scenario_name=self.cfg.name,
             query_text=query,

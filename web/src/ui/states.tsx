@@ -4,7 +4,7 @@ import { Chip, type ChipTone } from "./Chip";
 
 type TaskState = S["TaskState"];
 
-/** Подписи — msg(): переводятся при выводе, t(STATE[s].label). */
+/** Translate msg() state labels when rendering. */
 export const STATE: Record<TaskState, { label: string; tone: ChipTone }> = {
   queued: { label: msg("В очереди"), tone: "q" },
   running: { label: msg("Выполняется"), tone: "run" },
@@ -21,7 +21,7 @@ export function StateChip({ state, suffix }: { state: TaskState; suffix?: string
   return <Chip tone={tone}>{suffix ? `${t(label)} · ${suffix}` : t(label)}</Chip>;
 }
 
-/** msg(): при выводе — t(KIND_LABEL[kind]). */
+/** Translate msg() task-kind labels when rendering. */
 export const KIND_LABEL: Record<S["TaskKind"], string> = { run: msg("Прогон"), build: msg("Сборка") };
 
 export function taskHref(kind: S["TaskKind"], id: string): string {

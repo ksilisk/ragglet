@@ -3,9 +3,8 @@ from __future__ import annotations
 
 class FieldError(ValueError):
     """
-    Ошибка model-валидатора, относящаяся к полю. `path` — от модели валидатора: у
-    RerankConfig это "model", у корня ScenarioConfig — "metrics.quality.k". API склеивает
-    его с `loc` pydantic, чтобы показать ошибку у поля.
+    A model-validator error tied to a field. path is relative to the validator's model (e.g. model
+    in RerankConfig or metrics.quality.k in ScenarioConfig). The API appends it to Pydantic's loc.
     """
 
     def __init__(self, path: str, message: str):

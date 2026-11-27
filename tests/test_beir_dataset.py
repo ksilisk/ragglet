@@ -24,7 +24,7 @@ def _write_beir(root: Path) -> None:
         "query-id\tcorpus-id\tscore\n"
         "q1\td1\t1\n"
         "q2\td2\t2\n"
-        "q2\td1\t0\n",  # score 0 — не релевантно
+        "q2\td1\t0\n",  # Grade 0 is irrelevant.
         encoding="utf-8",
     )
 
@@ -35,16 +35,16 @@ def test_read_corpus(tmp_path):
     assert [d.doc_id for d in docs] == ["d1", "d2"]
     assert docs[0].title == "T1"
     assert docs[0].text == "alpha beta"
-    assert docs[1].title == ""  # null, а не строка "None"
+    assert docs[1].title == ""  # Null, not the string "None".
 
 
 def test_eval_items_join_qrels_and_filter_score(tmp_path):
     _write_beir(tmp_path)
     items = eval_items(parse_dataset(tmp_path, ["test"]), "test", 0)
-    # q3 без qrels исключён; порядок по qid
+    # Exclude q3 without qrels; sort by qid.
     assert [it.qid for it in items] == ["q1", "q2"]
     assert items[0].qrels == {"d1": 1}
-    assert items[1].qrels == {"d2": 2}  # d1 со score 0 отфильтрован, grade сохранён
+    assert items[1].qrels == {"d2": 2}  # Filter d1 with score 0; retain relevance grades.
     assert [it.qid for it in eval_items(parse_dataset(tmp_path, ["test"]), "test", 1)] == ["q1"]
 
 
@@ -73,9 +73,9 @@ def test_import_directory_roundtrip(tmp_path):
     counts = import_directory(corpus, out, manifest, split="test")
 
     assert counts["documents"] == 2
-    assert {d.doc_id for d in read_corpus(out)} == {"a", "b"}  # расширение отброшено
+    assert {d.doc_id for d in read_corpus(out)} == {"a", "b"}  # Strip the extension.
 
     items = eval_items(parse_dataset(out, ["test"]), "test", 0)
     rel = {it.qid: sorted(it.qrels) for it in items}
     assert rel["q1"] == ["a"]
-    assert rel["q2"] == ["b"]  # b.md#2 и b.md#0 -> "b", дедуп
+    assert rel["q2"] == ["b"]  # b.md#2 and b.md#0 collapse to "b".
