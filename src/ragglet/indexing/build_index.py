@@ -130,7 +130,14 @@ def build_index(
 
     flush()
 
-    # Write metadata after all upserts; its presence marks a complete index.
+    progress("hnsw", 0, len(indexers))
+    for indexer in indexers.values():
+        indexer.enable_hnsw()
+    for n_done, indexer in enumerate(indexers.values(), start=1):
+        indexer.wait_hnsw()
+        progress("hnsw", n_done, len(indexers))
+
+    # Publish metadata only after every target has finished HNSW optimization.
     metadata = build_index_metadata(
         cfg,
         built_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),

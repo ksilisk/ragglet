@@ -41,7 +41,7 @@ async def test_qdrant_store_reports_actual_collection_state():
 
     info = await store.collection_info()
     assert info.metadata == {"ragglet": {"index_profile_id": "demo"}}
-    assert info.params == {"vector_size": 384, "distance": "Cosine", "hnsw": {"m": 16, "ef_construct": 128}}
+    assert info.params == {"vector_size": 384, "distance": "Cosine", "hnsw": {"m": 16, "ef_construct": 128, "full_scan_threshold": 10000}, "indexing_threshold": None}
     assert await store.describe() == {
         "type": "qdrant",
         "version": "1.17.0",
@@ -49,6 +49,7 @@ async def test_qdrant_store_reports_actual_collection_state():
         "points": 53,
         "indexed_vectors": 0,
         "segments": 2,
+        "params": info.params,
     }
 
 

@@ -8,6 +8,8 @@ Ragglet helps compare retrieval quality and speed: build an index, adjust a scen
 run an experiment, and inspect the results in a web UI. Each run keeps its
 configuration, metrics, and environment metadata together.
 
+![NFCorpus run overview: retrieval quality, latency, and experiment conditions](docs/assets/screenshots/en/run-overview.jpg)
+
 ## Features
 
 - BEIR datasets from local files or Hugging Face.
@@ -47,6 +49,19 @@ To use a host accelerator, see [native mode](docs/en/quickstart.md#native-mode).
 
 The bundled HF examples are **NFCorpus** (vector/hybrid) and **SciFact**
 (vector/rerank). [Run and compare all four scenarios](docs/en/quickstart.md#two-indexes-four-scenarios).
+
+## Result analysis
+
+The table and chart show retrieval quality at different result depths.
+The example uses hybrid retrieval on NFCorpus.
+
+![NFCorpus hybrid retrieval quality: metrics and chart by k](docs/assets/screenshots/en/run-quality.jpg)
+
+Run comparison shows changes in quality, latency, and throughput.
+Below are vector and hybrid retrieval using the same index; the values describe these runs.
+See the [results guide](docs/en/results.md) for details.
+
+![Comparison of vector and hybrid retrieval on NFCorpus](docs/assets/screenshots/en/run-comparison.jpg)
 
 ## How it works
 

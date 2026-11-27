@@ -15,14 +15,36 @@ The `/runs/<id>` page shows progress, logs, errors, or results.
 | Queries | Filters, retrieved results, relevance, and chunk text; requires saved per-query files |
 | Conditions | Dataset, index, configuration, and environment from the manifest |
 
+### Quality
+
+The table and chart show how nDCG, Recall, and MRR change with retrieval depth k.
+The example uses hybrid retrieval on NFCorpus, document-level metrics, and two repeats.
+
+![NFCorpus hybrid retrieval quality: metric table and chart by k](../assets/screenshots/en/run-quality.jpg)
+
+### Query details
+
+Open a query row to compare retrieved results with reference documents (qrels)
+and inspect a retrieved chunk's text. NFCorpus queries and documents remain
+in English regardless of the interface language.
+
+![The maple syrup query: reference documents, retrieved chunks, and result text](../assets/screenshots/en/query-detail.jpg)
+
+Chunk text in query details may be fetched from the current Qdrant collection.
+After rebuilding it, text may become unavailable; saved metrics and IDs remain.
+Older runs may lack newer diagnostic fields.
+
+### Run comparison
+
 On the runs page, select two to six records and compare them.
 The first run is the baseline. The comparison shows comparability, configuration
 differences, metrics, and charts. Export charts as SVG/PNG with a light background,
 and tables as CSV.
 
-Chunk text in query details may be fetched from the current Qdrant collection.
-After rebuilding it, text may become unavailable; saved metrics and IDs remain.
-Older runs may lack newer diagnostic fields.
+Below is a comparison of vector and hybrid retrieval using the same NFCorpus index.
+These are results from specific runs, not a guarantee of better quality or speed.
+
+![Vector versus hybrid retrieval: quality, latency, and throughput](../assets/screenshots/en/run-comparison.jpg)
 
 ## CLI
 

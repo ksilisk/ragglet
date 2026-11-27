@@ -90,6 +90,7 @@ class AsyncQdrantStore:
             "points": info.points,
             "indexed_vectors": info.indexed_vectors,
             "segments": info.segments,
+            "params": info.params,
         }
 
     async def payloads(self, chunk_ids: list[str]) -> dict[str, dict[str, Any]]:
@@ -142,7 +143,9 @@ async def _collection_info(client: AsyncQdrantClient, name: str) -> CollectionIn
         params = {
             "vector_size": vectors.size,
             "distance": vectors.distance.value,
-            "hnsw": {"m": hnsw.m, "ef_construct": hnsw.ef_construct},
+            "hnsw": {"m": hnsw.m, "ef_construct": hnsw.ef_construct,
+                     "full_scan_threshold": hnsw.full_scan_threshold},
+            "indexing_threshold": info.config.optimizer_config.indexing_threshold,
         }
     return CollectionInfo(
         metadata=info.config.metadata,

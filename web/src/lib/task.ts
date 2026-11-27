@@ -19,7 +19,7 @@ export const PHASE_LABEL: Record<S["TaskKind"], Record<Exclude<Phase, "done">, s
 
 export const PHASE_HINT: Record<S["TaskKind"], Record<"preparing" | "finishing", string>> = {
   run: { preparing: msg("preflight, загрузка моделей, индекс BM25"), finishing: msg("запись summary") },
-  build: { preparing: msg("датасет и модель эмбеддингов"), finishing: msg("последний батч и метаданные") },
+  build: { preparing: msg("датасет и модель эмбеддингов"), finishing: msg("подготовка индекса и метаданные") },
 };
 
 export const UNIT: Record<S["TaskKind"], string> = { run: msg("запросов"), build: msg("документов") };

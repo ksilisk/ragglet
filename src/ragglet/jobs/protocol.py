@@ -41,7 +41,7 @@ class TaskSpec:
 
 @dataclass(frozen=True)
 class ProgressInfo:
-    stage: str  # queries | corpus
+    stage: str  # queries | corpus | hnsw (ready target collections)
     done: int
     total: int
     first_at: datetime  # First progress event, used for the UI's remaining-time estimate.

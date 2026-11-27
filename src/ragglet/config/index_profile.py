@@ -58,8 +58,8 @@ class EmbeddingConfig(BaseModel):
 class HNSWConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    m: int = 16
-    ef_construct: int = 128
+    m: int = Field(16, gt=0)
+    ef_construct: int = Field(128, gt=0)
 
 
 class IndexParamsConfig(BaseModel):

@@ -134,7 +134,7 @@ function BuildView({ build }: { build: S["BuildStatus"] }) {
                   ? t("поставлена {time} · позиция {position}", { time: fmtTime(build.enqueued_at), position: build.position ?? "—" })
                   : `${fmtTime(build.enqueued_at)} → ${fmtTime(build.started_at)}`,
               preparing: t(PHASE_HINT.build.preparing),
-              progress: t("эмбеддинг и запись в Qdrant"),
+              progress: build.progress?.stage === "hnsw" ? t("Построение HNSW") : t("эмбеддинг и запись в Qdrant"),
               finishing: t(PHASE_HINT.build.finishing),
             }}
           />
@@ -161,7 +161,9 @@ function BuildView({ build }: { build: S["BuildStatus"] }) {
           <span>
             <b>{t("Отменена")}</b>
             {build.finished_at ? " " + t("в {time}", { time: fmtTime(build.finished_at) }) : ""}
-            {build.progress ? t(", обработано {done} / {total} документов", { done: fmtNumber(build.progress.done), total: fmtNumber(build.progress.total) }) : ""}
+            {build.progress ? (build.progress.stage === "hnsw"
+              ? t(", HNSW готов в {done} / {total} коллекций", { done: fmtNumber(build.progress.done), total: fmtNumber(build.progress.total) })
+              : t(", обработано {done} / {total} документов", { done: fmtNumber(build.progress.done), total: fmtNumber(build.progress.total) })) : ""}
             {t(". Коллекция могла остаться недособранной.")}
           </span>
         </div>

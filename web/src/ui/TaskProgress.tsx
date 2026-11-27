@@ -18,6 +18,7 @@ export function TaskProgress({ kind, state, progress, plan, startedAt, big }: {
   const t = useT();
   const now = useNow(1000, state === "running");
   const phase = phaseOf(state, progress);
+  const hnsw = kind === "build" && progress?.stage === "hnsw";
   const view = progressView(progress, plan, startedAt, now);
   const elapsed = view?.elapsedS ?? (startedAt ? (now - new Date(startedAt).getTime()) / 1000 : null);
 
@@ -27,7 +28,7 @@ export function TaskProgress({ kind, state, progress, plan, startedAt, big }: {
     <div style={{ display: "flex", flexDirection: "column", gap: big ? 8 : 6 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", fontSize: big ? 14 : 13 }}>
         <span>
-          {t(PHASE_LABEL[kind][phase])}
+          {hnsw && phase === "progress" ? t("Построение HNSW") : t(PHASE_LABEL[kind][phase])}
           {view ? (
             <>
               {" · "}
@@ -43,11 +44,11 @@ export function TaskProgress({ kind, state, progress, plan, startedAt, big }: {
         </span>
         <span className="muted">
           {t("прошло")} <b className="num">{fmtDuration(elapsed)}</b>
-          {phase === "progress" && (
+          {phase === "progress" && !hnsw && (
             <>
               {" · " + t("осталось") + " "}
               <b className="num">{view?.remainingS === null || view?.remainingS === undefined ? t("оценивается…") : `≈ ${fmtDuration(view.remainingS)}`}</b>
-              {view?.rate ? (
+              {view?.rate && !hnsw ? (
                 <>
                   {" · "}
                   <span className="num">≈ {fmtQps(view.rate)}</span> {kind === "run" ? t("запр./с") : t("док./с")}
@@ -60,7 +61,7 @@ export function TaskProgress({ kind, state, progress, plan, startedAt, big }: {
       <ProgressBar
         big={big}
         fraction={phase === "preparing" ? null : view ? view.fraction : null}
-        label={view ? t("Прогресс: {done} из {total} {unit}", { done: view.done, total: view.total, unit: t(UNIT[kind]) }) : t("Прогресс: {phase}", { phase: t(PHASE_LABEL[kind][phase]) })}
+        label={view ? t("Прогресс: {done} из {total} {unit}", { done: view.done, total: view.total, unit: hnsw ? t("коллекций") : t(UNIT[kind]) }) : t("Прогресс: {phase}", { phase: t(PHASE_LABEL[kind][phase]) })}
       />
     </div>
   );

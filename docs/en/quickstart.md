@@ -69,6 +69,10 @@ Look at nDCG@10, Recall@10, MRR@10, and p95 latency. Each scenario runs two repe
 with one query at a time; a quality improvement is not guaranteed.
 Compare quality only within the same dataset's pair.
 
+The stand after running the scenarios: service status, queue, and task history.
+
+![Ragglet stand with completed NFCorpus and SciFact runs](../assets/screenshots/en/stand.jpg)
+
 Results are grouped by `run.artifacts_group`:
 `results/nfcorpus_vector/<id>/`, `results/nfcorpus_hybrid/<id>/`,
 `results/scifact_vector/<id>/`, `results/scifact_rerank/<id>/`.

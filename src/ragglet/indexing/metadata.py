@@ -62,7 +62,7 @@ def build_index_metadata(
 
 def extract_index_metadata(collection_metadata: dict[str, Any] | None) -> dict[str, Any] | None:
     """
-    Collection metadata written after the final upsert. None means an incomplete build or an index
+    Collection metadata written after build completion. None means an incomplete build or an index
     using an older metadata contract.
     """
     metadata = (collection_metadata or {}).get(RAGGLET_METADATA_KEY)

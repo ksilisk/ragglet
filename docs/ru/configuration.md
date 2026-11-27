@@ -94,6 +94,10 @@ curl -s http://127.0.0.1:8000/v1/meta/index-profile
 Min-max нормализует каждый локальный список; при одинаковых scores, включая
 список из одного элемента, нормализованные значения равны нулю.
 
+В сценарии `nfcorpus_hybrid` векторный поиск и BM25 объединяются через RRF:
+
+![Настройки гибридного поиска: vector, BM25 и слияние RRF](../assets/screenshots/ru/hybrid-configuration.jpg)
+
 `storage.mode` задаёт размещение при индексации: `single`, `sharded` или `replicated`.
 Для двух последних нужны как минимум два `backends`. Шард выбирается по хэшу
 `routing.key`: `chunk_id` или `doc_id`. Источники поиска указывают backend явно

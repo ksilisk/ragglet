@@ -28,6 +28,12 @@ class _Indexer:
             raise ConnectionError("qdrant went away")
         self.events.append(("upsert", self.collection))
 
+    def enable_hnsw(self):
+        self.events.append(("enable_hnsw", self.collection))
+
+    def wait_hnsw(self):
+        self.events.append(("hnsw_ready", self.collection))
+
     def write_metadata(self, metadata):
         self.events.append(("metadata", self.collection, metadata))
 
@@ -72,6 +78,7 @@ def test_metadata_written_once_after_all_upserts():
     kinds = [e[0] for e in _Indexer.events]
     assert kinds[0] == "recreate" and kinds[-1] == "metadata"
     assert kinds.count("metadata") == 1 and kinds.count("upsert") > 1
+    assert kinds[-3:] == ["enable_hnsw", "hnsw_ready", "metadata"]
     meta = extract_index_metadata(_Indexer.events[-1][2])
     assert res.index == meta
     assert meta["corpus_sha256"] == "893aa67b4bb4c811afb0afc144ac6fc0b081ae724a39c3f6899b789225c71477"
@@ -147,7 +154,9 @@ def test_progress_reported_per_document():
 
     res = build_module.build_index(_profile(), progress=lambda *a: calls.append(a))
 
-    assert calls == [("corpus", n, res.documents) for n in range(1, res.documents + 1)]
+    assert calls == [("corpus", n, res.documents) for n in range(1, res.documents + 1)] + [
+        ("hnsw", 0, 1), ("hnsw", 1, 1),
+    ]
 
 
 def test_unsupported_backend_fails_before_collections_are_touched():
@@ -155,3 +164,20 @@ def test_unsupported_backend_fails_before_collections_are_touched():
         build_module.build_index(_profile(type="pgvector", endpoint="http://pg:5432", collection="c"))
     assert [(i.code, i.where) for i in exc.value.issues] == [("storage.not_implemented", "target default")]
     assert _Indexer.events == []
+
+
+def test_hnsw_failure_on_second_target_leaves_all_targets_without_metadata(monkeypatch):
+    def wait(self):
+        if self.collection == "c1":
+            raise TimeoutError("HNSW not ready")
+        self.events.append(("hnsw_ready", self.collection))
+
+    monkeypatch.setattr(_Indexer, "wait_hnsw", wait)
+    with pytest.raises(TimeoutError, match="HNSW not ready"):
+        build_module.build_index(_profile(
+            mode="sharded", endpoint="http://q:6333", collection="c",
+            backends=[{"endpoint": "http://q:6333", "collection": "c0"},
+                      {"endpoint": "http://q:6333", "collection": "c1"}],
+        ))
+    assert not any(e[0] == "metadata" for e in _Indexer.events)
+    assert sum(e[0] == "enable_hnsw" for e in _Indexer.events) == 2

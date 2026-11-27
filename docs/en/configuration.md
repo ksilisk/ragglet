@@ -46,6 +46,7 @@ For `recursive`, overlap must be smaller than chunk size; `none` forbids
 `chunk_size` and `chunk_overlap`. Model revision and corpus metadata are written
 to the collection when the build finishes.
 
+
 ## Scenario
 
 | Section | Purpose and main options |
@@ -93,6 +94,10 @@ Local duplicate `chunk_id` values are removed before fusion. RRF and weighted su
 combine matching chunks; `deduplicate` controls cross-source repetitions for interleave.
 Min-max normalizes each local list; equal scores, including singleton lists,
 produce zeros.
+
+The `nfcorpus_hybrid` scenario combines vector retrieval and BM25 through RRF:
+
+![Hybrid retrieval settings: vector, BM25, and RRF fusion](../assets/screenshots/en/hybrid-configuration.jpg)
 
 `storage.mode` controls index placement: `single`, `sharded`, or `replicated`.
 The latter two require at least two `backends`. Shards are selected by hashing

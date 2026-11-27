@@ -70,6 +70,10 @@ NFCorpus — поиск публикаций по вопросам о питан
 с одним запросом за раз; больший результат качества не гарантирован.
 Сравнивайте качество только внутри пары одного датасета.
 
+Стенд после выполнения сценариев: состояние сервисов, очередь и история задач.
+
+![Стенд Ragglet с завершёнными прогонами NFCorpus и SciFact](../assets/screenshots/ru/stand.jpg)
+
 Результаты группируются по `run.artifacts_group`:
 `results/nfcorpus_vector/<id>/`, `results/nfcorpus_hybrid/<id>/`,
 `results/scifact_vector/<id>/`, `results/scifact_rerank/<id>/`.

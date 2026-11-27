@@ -169,12 +169,15 @@ def test_build_index(e2e):
     status = e2e.build["status"]
     assert status["state"] == "completed", e2e.build["log"]["text"]
     assert e2e.build["phases"][0] == "preparing"
-    assert status["progress"]["stage"] == "corpus"
-    assert status["progress"]["done"] == status["progress"]["total"] == 50
+    assert status["progress"]["stage"] == "hnsw"
+    assert status["progress"]["done"] == status["progress"]["total"] == 1
     assert status["result"]["documents"] == 50
 
     collection = next(c for c in e2e.build["indexes"]["collections"] if c["name"] == e2e.collection)
     assert (collection["state"], collection["profiles"]) == ("ready", ["demo"])
+    assert collection["indexed_vectors"] == collection["points"] > 0
+    assert collection["params"]["indexing_threshold"] == 1
+    assert collection["params"]["hnsw"]["full_scan_threshold"] == 10
     assert collection["ragglet"]["index_profile_id"] == "demo"
     assert collection["ragglet"]["built_at"] == status["result"]["index"]["built_at"]
     assert [(b["id"], b["state"], b["documents"]) for b in e2e.build["list"]["items"]] == [

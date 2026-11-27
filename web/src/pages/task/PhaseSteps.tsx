@@ -29,7 +29,7 @@ export function PhaseSteps({ kind, state, progress, details }: {
                 <span className={cx(s.ic, s[status])} aria-hidden>
                   {status === "done" ? "✓" : status === "now" ? "●" : i + 1}
                 </span>
-                {t(PHASE_LABEL[kind][step])}
+                {kind === "build" && progress?.stage === "hnsw" && step === "progress" ? t("Построение HNSW") : t(PHASE_LABEL[kind][step])}
               </div>
               <div className={s.stepD}>{details[step]}</div>
             </div>
